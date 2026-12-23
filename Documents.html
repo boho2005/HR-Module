@@ -291,6 +291,19 @@
     .menu-toggle{ display:flex; }
     .emp-scroll{ padding:8px 14px 40px; }
   }
+
+  /* Settings group (collapsible) */
+  .nav-group summary{ list-style:none; }
+  .nav-group summary::-webkit-details-marker{ display:none; }
+  .nav-item svg.nav-chev{ margin-left:auto; width:14px; height:14px; opacity:.7; transition:transform .18s; }
+  .nav-group[open] .nav-chev{ transform:rotate(90deg); }
+  .nav-group.current > summary{ color:#fff; }
+  .nav-sub{ display:flex; flex-direction:column; gap:2px; padding:2px 0 4px 39px; }
+  .nav-subitem{ display:block; padding:7px 11px; border-radius:7px; font-size:13px; font-weight:500; color:#9fb0c3; text-decoration:none; position:relative; transition:background .14s,color .14s; }
+  .nav-subitem::before{ content:''; position:absolute; left:-10px; top:50%; width:5px; height:5px; margin-top:-2.5px; border-radius:50%; background:#3d5670; }
+  .nav-subitem:hover{ background:rgba(255,255,255,.06); color:#eaf1f8; }
+  .nav-subitem.active{ background:rgba(46,197,230,.14); color:#fff; }
+  .nav-subitem.active::before{ background:#2ec5e6; }
 </style>
 </head>
 <body>
@@ -317,7 +330,7 @@
 
     <div class="nav-section">Workspace</div>
     <nav class="nav">
-      <a class="nav-item" href="Dashboard.html">
+      <a class="nav-item" href="index.html">
         <svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
         Dashboard
       </a>
@@ -349,6 +362,17 @@
         <svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></svg>
         Documents <span class="nav-badge">6</span>
       </a>
+      <details class="nav-group">
+        <summary class="nav-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1.08 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          Settings
+          <svg class="nav-chev" viewBox="0 0 24 24" fill="none" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg>
+        </summary>
+        <div class="nav-sub">
+          <a class="nav-subitem" href="DocTypes.html">Documents Types</a>
+          <a class="nav-subitem" href="JobCategories.html">Job Categories</a>
+        </div>
+      </details>
     </nav>
 
     <div class="sidebar-spacer"></div>
@@ -471,19 +495,9 @@
     <div class="modal-body">
       <div class="field">
         <label for="new-doc-type">Document type</label>
+        <!-- options come from Settings › Documents Types (doc-types.js) -->
         <select id="new-doc-type">
           <option value="" disabled selected>Select document type…</option>
-          <option>National ID</option>
-          <option>Passport</option>
-          <option>Birth Certificate</option>
-          <option>Bachelor Degree</option>
-          <option>Master Degree</option>
-          <option>Driving License</option>
-          <option>Social Security Card</option>
-          <option>Employment Contract</option>
-          <option>Medical Certificate</option>
-          <option>Photograph</option>
-          <option>Other</option>
         </select>
       </div>
       <div class="field">
@@ -513,15 +527,9 @@
     </div>
     <div class="modal-body">
       <div class="field">
-        <label for="tpl-select">Template</label>
-        <select id="tpl-select">
-          <option value="hr">HR Letter (Employment Confirmation)</option>
-          <option value="recommendation">Recommendation Letter</option>
-          <option value="experience">Experience Certificate</option>
-          <option value="salary">Salary Certificate</option>
-          <option value="noc">No Objection Certificate</option>
-          <option value="internship">Internship Certificate</option>
-        </select>
+        <label for="tpl-select">Document type</label>
+        <!-- document types that have a print template (Settings › Documents Types) -->
+        <select id="tpl-select"></select>
       </div>
       <div class="field">
         <label>Preview <span class="opt">(filled with this employee's details)</span></label>
@@ -546,6 +554,7 @@
   <span id="vs-toast-msg">Done</span>
 </div>
 
+<script src="doc-types.js"></script>
 <script>
 (function(){
   /* ---------- toast ---------- */
@@ -658,6 +667,10 @@
   });
 
   /* ---------- modal ---------- */
+  /* document type options come from Settings › Documents Types (doc-types.js) */
+  document.getElementById('new-doc-type').insertAdjacentHTML('beforeend',
+    DOC_TYPES.map(function(dt){ return '<option>'+esc(dt.name)+'</option>'; }).join(''));
+
   var modal = document.getElementById('doc-modal');
   function openModal(){
     document.getElementById('new-doc-type').selectedIndex = 0;
@@ -699,65 +712,36 @@
     manager:'Hany Ibrahim', managerRole:'HR Manager',
     joinDate:'14 March 2021', type:'Full-time'
   };
-  var todayStr = '13 July 2026';
+  var todayStr = new Date().toLocaleDateString('en-GB', { day:'numeric', month:'long', year:'numeric' });
 
-  /* Each template: a title + a function returning body paragraphs (array of HTML strings). */
-  var templates = {
-    hr: {
-      title:'Employment Confirmation Letter',
-      paragraphs:function(e){ return [
-        'To Whom It May Concern,',
-        'This is to certify that <b>'+e.name+'</b>, holding employee ID <b>'+e.id+'</b>, is currently employed at Valleysoft as a <b>'+e.role+'</b> in the '+e.dept+' department. The employee has been a '+e.type.toLowerCase()+' member of our team since '+e.joinDate+'.',
-        'This letter has been issued upon the employee’s request and does not entail any liability on the part of the company.'
-      ]; }
-    },
-    recommendation: {
-      title:'Letter of Recommendation',
-      paragraphs:function(e){ return [
-        'To Whom It May Concern,',
-        'It is with great pleasure that I recommend <b>'+e.name+'</b>, who has served as a <b>'+e.role+'</b> in our '+e.dept+' department since '+e.joinDate+'.',
-        'Throughout this tenure, '+e.name+' has consistently demonstrated professionalism, technical excellence, and a strong commitment to delivering high-quality work. They would be a valuable addition to any organization.',
-        'I recommend '+e.name+' without reservation. Please feel free to contact me should you require any further information.'
-      ]; }
-    },
-    experience: {
-      title:'Experience Certificate',
-      paragraphs:function(e){ return [
-        'This is to certify that <b>'+e.name+'</b> (ID '+e.id+') has been working with Valleysoft as a <b>'+e.role+'</b> in the '+e.dept+' department from '+e.joinDate+' to the present date.',
-        'During this period, the employee has been found hardworking, diligent, and professional in the performance of all assigned duties. We wish them continued success in their future endeavors.'
-      ]; }
-    },
-    salary: {
-      title:'Salary Certificate',
-      paragraphs:function(e){ return [
-        'This is to certify that <b>'+e.name+'</b>, '+e.role+' in the '+e.dept+' department, is a '+e.type.toLowerCase()+' employee of Valleysoft, employed since '+e.joinDate+'.',
-        'The employee currently draws a total monthly salary of <b>____________________</b> (______________________________ only).',
-        'This certificate is issued upon the employee’s request for whatever legal purpose it may serve.'
-      ]; }
-    },
-    noc: {
-      title:'No Objection Certificate',
-      paragraphs:function(e){ return [
-        'This is to certify that <b>'+e.name+'</b> (ID '+e.id+') is employed at Valleysoft as a <b>'+e.role+'</b> since '+e.joinDate+'.',
-        'The company has <b>No Objection</b> to the employee traveling abroad or applying for a visa during the approved leave period. The employee is expected to resume duties thereafter.',
-        'This certificate is issued upon the employee’s request.'
-      ]; }
-    },
-    internship: {
-      title:'Internship Certificate',
-      paragraphs:function(e){ return [
-        'This is to certify that <b>'+e.name+'</b> has successfully completed an internship at Valleysoft in the '+e.dept+' department.',
-        'During the internship, they showed enthusiasm, a willingness to learn, and contributed positively to the team. We wish them the best in their future endeavors.'
-      ]; }
-    }
+  /* Print templates come from the document types (Settings › Documents Types, doc-types.js).
+     Placeholders like {{Employee Name}} are replaced with this employee's details (shown in bold). */
+  var fieldValues = {
+    'Employee Name':emp.name, 'Employee ID':emp.id, 'Job Title':emp.role, 'Department':emp.dept,
+    'Join Date':emp.joinDate, 'Employment Type':emp.type.toLowerCase(), 'Manager':emp.manager, 'Today':todayStr
   };
+  function printableTypes(){
+    return DOC_TYPES.filter(function(dt){ return (dt.template||'').trim(); });
+  }
+  function typeByName(name){
+    return DOC_TYPES.filter(function(dt){ return dt.name===name; })[0];
+  }
 
-  function tplParas(key){ return templates[key].paragraphs(emp); }
+  /* template text -> array of paragraph HTML strings */
+  function tplParas(name){
+    return typeByName(name).template.trim().split(/\n\s*\n/).map(function(p){
+      return esc(p.trim())
+        .replace(/\{\{\s*([^}]+?)\s*\}\}/g, function(m, f){
+          return f in fieldValues ? '<b>'+esc(fieldValues[f])+'</b>' : m;   // unknown fields stay as typed
+        })
+        .replace(/\n/g, '<br>');
+    });
+  }
 
   /* Build the full printable letter document (letterhead + body + signature). */
-  function buildLetter(key){
-    var tpl = templates[key];
-    var body = tplParas(key).map(function(p){ return '<p>'+p+'</p>'; }).join('');
+  function buildLetter(name){
+    var tpl = { title: esc(name) };
+    var body = tplParas(name).map(function(p){ return '<p>'+p+'</p>'; }).join('');
     return '<!doctype html><html><head><meta charset="utf-8">'+
       '<title>'+tpl.title+' — '+emp.name+'</title><style>'+
       '@page{ size:A4; margin:22mm 20mm; }'+
@@ -798,11 +782,11 @@
       '</body></html>';
   }
 
-  function printTemplate(key){
+  function printTemplate(name){
     var w = window.open('', '_blank');
     if(!w){ toast('Please allow pop-ups to print the template'); return; }
     w.document.open();
-    w.document.write(buildLetter(key));
+    w.document.write(buildLetter(name));
     w.document.close();
     w.focus();
   }
@@ -810,8 +794,13 @@
   /* ---------- template modal ---------- */
   var tplModal = document.getElementById('tpl-modal');
   var tplSelect = document.getElementById('tpl-select');
+  tplSelect.innerHTML = printableTypes().map(function(dt){
+    return '<option>'+esc(dt.name)+'</option>';
+  }).join('') || '<option value="">No document type has a print template</option>';
+  document.getElementById('tpl-print').disabled = !printableTypes().length;
+
   function refreshPreview(){
-    document.getElementById('tpl-desc').innerHTML =
+    document.getElementById('tpl-desc').innerHTML = !tplSelect.value ? '' :
       tplParas(tplSelect.value).map(function(p){ return '<p>'+p+'</p>'; }).join('');
   }
   function openTplModal(){ refreshPreview(); tplModal.classList.add('show'); }
@@ -823,9 +812,10 @@
   tplModal.addEventListener('click', function(e){ if(e.target===tplModal) closeTplModal(); });
   tplSelect.addEventListener('change', refreshPreview);
   document.getElementById('tpl-print').addEventListener('click', function(){
+    if(!tplSelect.value) return;
     printTemplate(tplSelect.value);
     closeTplModal();
-    toast('Opening print preview — '+templates[tplSelect.value].title);
+    toast('Opening print preview — '+tplSelect.value);
   });
 
   /* ---------- sidebar (shared) ---------- */
@@ -842,5 +832,6 @@
 })();
 </script>
 
+<script src="page-info.js"></script>
 </body>
 </html>

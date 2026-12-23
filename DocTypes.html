@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Documents Types — Mockup</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: #f5f5f5;
+    color: #1a1a1a;
+    min-height: 100vh;
+  }
+
+  .card {
+    background: #ffffff;
+    border-radius: 12px;
+    border: 1px solid #e0e0e0;
+    width: 100%;
+    max-width: 1000px;
+    overflow: hidden;
+  }
+
+  .card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 24px;
+    border-bottom: 1px solid #e0e0e0;
+    background: #fafafa;
+  }
+  .card-header h1 { font-size: 16px; font-weight: 600; color: #1a1a1a; }
+  .badge-new {
+    font-size: 11px; padding: 3px 10px; border-radius: 20px;
+    background: #e8f4fd; color: #1a73e8; font-weight: 500;
+  }
+
+  .section { padding: 20px 24px; border-bottom: 1px solid #f0f0f0; }
+  .section:last-of-type { border-bottom: none; }
+  .section-label {
+    font-size: 11px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.07em; color: #888; margin-bottom: 14px;
+  }
+
+  /* ===== Form fields (shared look) ===== */
+  .field { display: flex; flex-direction: column; gap: 5px; max-width: 460px; }
+  .field label { font-size: 12px; font-weight: 500; color: #555; }
+  .field input {
+    font-size: 14px; padding: 9px 12px; border-radius: 8px; border: 1px solid #d5d5d5;
+    background: #fff; color: #1a1a1a; font-family: inherit; width: 100%; outline: none; transition: border-color .15s;
+  }
+  .field input:focus { border-color: #1a73e8; box-shadow: 0 0 0 3px rgba(26,115,232,.12); }
+  .field input::placeholder { color: #bbb; }
+
+  /* ===== Questions table ===== */
+  .section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .section-head .section-label { margin-bottom: 0; }
+  .q-count { font-size: 12px; color: #888; }
+
+  .table-wrap { overflow-x: auto; border: 1px solid #ececec; border-radius: 10px; }
+  table.types { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 820px; }
+  table.types thead th {
+    text-align: left; font-size: 11px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.05em; color: #888; padding: 12px 12px; background: #fafafa;
+    border-bottom: 1px solid #ececec; white-space: nowrap;
+  }
+  table.types tbody td { padding: 9px 12px; border-bottom: 1px solid #f2f2f2; color: #333; vertical-align: middle; }
+  table.types tbody tr:last-child td { border-bottom: none; }
+  table.types tbody tr:hover { background: #fafcff; }
+  .row-num { color: #aaa; font-weight: 600; width: 28px; text-align: center; }
+  .empty-row td { text-align: center; color: #999; padding: 28px 16px; }
+
+  .cell-input, .cell-select {
+    font-family: inherit; font-size: 13px; color: #1a1a1a; width: 100%;
+    padding: 7px 10px; border: 1px solid #d5d5d5; border-radius: 7px; background: #fff; outline: none;
+    transition: border-color .15s, background .15s;
+  }
+  .cell-input:focus, .cell-select:focus { border-color: #1a73e8; box-shadow: 0 0 0 3px rgba(26,115,232,.12); }
+  .cell-input::placeholder { color: #bbb; }
+  .cell-input:disabled { background: #f4f5f7; border-color: #eceef1; color: #aaa; cursor: not-allowed; }
+  .cell-input.invalid { border-color: #e5534b; background: #fff8f7; }
+  .cell-select { cursor: pointer; }
+  .col-center { text-align: center; }
+  .chk { width: 17px; height: 17px; accent-color: #1a73e8; cursor: pointer; vertical-align: middle; }
+
+  /* Print template button (per row) */
+  .tpl-btn {
+    display: inline-flex; align-items: center; gap: 6px; font-family: inherit; font-size: 12.5px; font-weight: 500;
+    padding: 5px 11px; border-radius: 7px; cursor: pointer; white-space: nowrap; background: #fff; transition: background .15s;
+  }
+  .tpl-btn svg { width: 14px; height: 14px; stroke: currentColor; }
+  .tpl-btn.has { color: #1e7e34; border: 1px solid #c6e9d1; }
+  .tpl-btn.has:hover { background: #e7f6ec; }
+  .tpl-btn.none { color: #888; border: 1px dashed #d5d5d5; }
+  .tpl-btn.none:hover { background: #f5f5f5; color: #555; }
+
+  /* Print template dialog */
+  .modal-back {
+    position: fixed; inset: 0; background: rgba(16,24,40,.45); z-index: 800;
+    display: none; align-items: center; justify-content: center; padding: 16px;
+  }
+  .modal-back.open { display: flex; }
+  .modal {
+    background: #fff; border-radius: 12px; width: 100%; max-width: 640px; max-height: calc(100vh - 32px);
+    display: flex; flex-direction: column; box-shadow: 0 20px 50px rgba(0,0,0,.25); overflow: hidden;
+  }
+  .modal-head { display: flex; align-items: flex-start; gap: 12px; padding: 16px 20px; border-bottom: 1px solid #ececec; background: #fafafa; }
+  .modal-head h2 { font-size: 15px; font-weight: 600; color: #1a1a1a; }
+  .modal-sub { font-size: 12px; color: #888; margin-top: 3px; }
+  .modal-close {
+    margin-left: auto; width: 30px; height: 30px; border-radius: 7px; border: none; background: transparent;
+    color: #888; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+  }
+  .modal-close:hover { background: #eee; color: #333; }
+  .modal-close svg { width: 16px; height: 16px; stroke: currentColor; }
+  .modal-body { overflow-y: auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 10px; }
+  .modal-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 20px; background: #fafafa; border-top: 1px solid #ececec; }
+  .tpl-label { font-size: 12px; font-weight: 500; color: #555; }
+  .tpl-fields { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tpl-chip {
+    font-family: inherit; font-size: 11.5px; font-weight: 500; color: #1558b0; background: #e8f0fe;
+    border: 1px solid #cfe0fb; border-radius: 20px; padding: 3px 10px; cursor: pointer;
+  }
+  .tpl-chip:hover { background: #d7e6fd; }
+  .tpl-text {
+    font-family: inherit; font-size: 13.5px; line-height: 1.6; color: #1a1a1a; width: 100%; min-height: 260px;
+    padding: 10px 12px; border: 1px solid #d5d5d5; border-radius: 8px; outline: none; resize: vertical;
+  }
+  .tpl-text:focus { border-color: #1a73e8; box-shadow: 0 0 0 3px rgba(26,115,232,.12); }
+  .tpl-hint { font-size: 11.5px; color: #999; }
+
+  .del-btn {
+    width: 30px; height: 30px; border-radius: 7px; border: 1px solid transparent; background: transparent;
+    color: #999; cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    transition: background .15s, color .15s;
+  }
+  .del-btn:hover { background: #fdecea; color: #c0392b; }
+  .del-btn svg { width: 15px; height: 15px; stroke: currentColor; }
+
+  .add-row {
+    margin-top: 12px; display: inline-flex; align-items: center; gap: 6px;
+    font-family: inherit; font-size: 13px; font-weight: 500; color: #1a73e8; cursor: pointer;
+    background: #fff; border: 1px dashed #bcd6f7; border-radius: 8px; padding: 8px 14px; transition: background .15s;
+  }
+  .add-row:hover { background: #e8f0fe; }
+  .add-row svg { width: 14px; height: 14px; stroke: currentColor; }
+
+  .footer { display: flex; justify-content: flex-end; gap: 10px; padding: 16px 24px; background: #fafafa; border-top: 1px solid #e0e0e0; }
+  .btn {
+    padding: 8px 18px; font-size: 13px; font-weight: 500; border-radius: 8px; cursor: pointer;
+    border: 1px solid #d5d5d5; background: #fff; color: #444; font-family: inherit; transition: background .15s;
+  }
+  .btn:hover { background: #f5f5f5; }
+  .btn-primary { background: #1a73e8; color: #fff; border-color: #1a73e8; }
+  .btn-primary:hover { background: #1558b0; }
+
+  /* ===== Valleysoft sidebar shell (shared) ===== */
+  :root{
+    --vs-navy-1:#0a1a2f; --vs-navy-2:#0d2740;
+    --vs-teal:#2ec5e6; --vs-teal-soft:#7fdcef; --vs-blue:#1a73e8;
+  }
+  .app{ display:flex; min-height:100vh; }
+  .sidebar{
+    width:244px; min-width:244px;
+    background:linear-gradient(180deg,var(--vs-navy-2) 0%,var(--vs-navy-1) 100%);
+    color:#cdd7e3; display:flex; flex-direction:column;
+    position:sticky; top:0; height:100vh; z-index:200;
+  }
+  .brand{ display:flex; align-items:center; gap:11px; padding:20px 20px 18px; }
+  .brand-mark{ width:34px; height:34px; flex-shrink:0; }
+  .brand-text{ line-height:1; }
+  .brand-name{ font-size:17px; font-weight:700; letter-spacing:-0.02em; color:#fff; }
+  .brand-name .soft{ color:var(--vs-teal); }
+  .brand-sub{ font-size:8.5px; letter-spacing:0.18em; text-transform:uppercase; color:#6b8299; margin-top:3px; font-weight:600; }
+  .nav-section{ font-size:10px; text-transform:uppercase; letter-spacing:0.1em; color:#55708a; font-weight:600; padding:8px 22px 6px; }
+  .nav{ padding:6px 12px; display:flex; flex-direction:column; gap:2px; }
+  .nav-item{ display:flex; align-items:center; gap:11px; padding:9px 11px; border-radius:8px; font-size:13.5px; font-weight:500; color:#b6c4d4; text-decoration:none; cursor:pointer; position:relative; transition:background .14s,color .14s; }
+  .nav-item svg{ width:17px; height:17px; stroke:currentColor; flex-shrink:0; opacity:.9; }
+  .nav-item:hover{ background:rgba(255,255,255,.06); color:#eaf1f8; }
+  .nav-item.active{ background:rgba(46,197,230,.14); color:#fff; }
+  .nav-item.active::before{ content:''; position:absolute; left:-12px; top:8px; bottom:8px; width:3px; border-radius:0 3px 3px 0; background:var(--vs-teal); }
+  .nav-item.active svg{ opacity:1; stroke:var(--vs-teal-soft); }
+  .nav-badge{ margin-left:auto; font-size:10.5px; font-weight:600; background:rgba(46,197,230,.18); color:var(--vs-teal-soft); padding:1px 7px; border-radius:20px; min-width:20px; text-align:center; }
+  .nav-item.active .nav-badge{ background:var(--vs-teal); color:#06202b; }
+  .sidebar-spacer{ flex:1; }
+  .me{ display:flex; align-items:center; gap:10px; margin:12px; padding:10px 11px; border-radius:10px; background:rgba(255,255,255,.05); }
+  .me-av{ width:34px; height:34px; border-radius:50%; flex-shrink:0; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:600; color:#fff; background:#2e7d32; }
+  .me-text{ line-height:1.3; min-width:0; }
+  .me-name{ font-size:13px; font-weight:600; color:#eef3f8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .me-role{ font-size:11px; color:#7d93a8; }
+  .me-cog{ margin-left:auto; color:#6b8299; display:flex; }
+  .me-cog svg{ width:16px; height:16px; stroke:currentColor; }
+  .main{ flex:1; min-width:0; display:flex; flex-direction:column; }
+  .menu-toggle{ display:none; width:38px; height:38px; border-radius:9px; background:#fff; border:1px solid #e0e0e0; align-items:center; justify-content:center; cursor:pointer; }
+  .menu-toggle svg{ width:20px; height:20px; stroke:#475467; }
+  .vs-toast{ position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(20px); background:#101828; color:#fff; font-size:13px; font-weight:500; padding:11px 18px; border-radius:10px; box-shadow:0 8px 28px rgba(0,0,0,.25); display:flex; align-items:center; gap:9px; opacity:0; pointer-events:none; transition:opacity .22s,transform .22s; z-index:900; }
+  .vs-toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+  .vs-toast svg{ width:16px; height:16px; stroke:var(--vs-teal); stroke-width:2.4; }
+
+  /* Page layout */
+  .topbar{ display:flex; align-items:center; gap:14px; padding:18px 24px; }
+  .page-title{ font-size:20px; font-weight:700; letter-spacing:-.02em; color:#1a1a1a; }
+  .emp-scroll{ flex:1; overflow:auto; padding:12px 24px 48px; display:flex; justify-content:center; align-items:flex-start; }
+
+  @media (max-width:760px){
+    .sidebar{ position:fixed; left:0; top:0; transform:translateX(-100%); transition:transform .25s; }
+    .sidebar.open{ transform:translateX(0); }
+    .menu-toggle{ display:flex; }
+    .emp-scroll{ padding:8px 14px 40px; }
+  }
+
+  /* Settings group (collapsible) */
+  .nav-group summary{ list-style:none; }
+  .nav-group summary::-webkit-details-marker{ display:none; }
+  .nav-item svg.nav-chev{ margin-left:auto; width:14px; height:14px; opacity:.7; transition:transform .18s; }
+  .nav-group[open] .nav-chev{ transform:rotate(90deg); }
+  .nav-group.current > summary{ color:#fff; }
+  .nav-sub{ display:flex; flex-direction:column; gap:2px; padding:2px 0 4px 39px; }
+  .nav-subitem{ display:block; padding:7px 11px; border-radius:7px; font-size:13px; font-weight:500; color:#9fb0c3; text-decoration:none; position:relative; transition:background .14s,color .14s; }
+  .nav-subitem::before{ content:''; position:absolute; left:-10px; top:50%; width:5px; height:5px; margin-top:-2.5px; border-radius:50%; background:#3d5670; }
+  .nav-subitem:hover{ background:rgba(255,255,255,.06); color:#eaf1f8; }
+  .nav-subitem.active{ background:rgba(46,197,230,.14); color:#fff; }
+  .nav-subitem.active::before{ background:#2ec5e6; }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ══════════════════ SIDEBAR ══════════════════ -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg" aria-label="Valleysoft">
+        <g fill="#ffffff">
+          <rect x="2"  y="4"  width="19" height="3.6" rx="1.8"/>
+          <rect x="5"  y="10" width="16" height="3.6" rx="1.8"/>
+          <rect x="8"  y="16" width="13" height="3.6" rx="1.8"/>
+          <rect x="11" y="22" width="10" height="3.6" rx="1.8"/>
+        </g>
+        <path d="M16 26 L21.5 33 L38 5 L32.5 4 Z" fill="#2ec5e6"/>
+      </svg>
+      <div class="brand-text">
+        <div class="brand-name">Valley<span class="soft">soft</span></div>
+        <div class="brand-sub">HR Suite</div>
+      </div>
+    </div>
+
+    <div class="nav-section">Workspace</div>
+    <nav class="nav">
+      <a class="nav-item" href="index.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+        Dashboard
+      </a>
+      <a class="nav-item" href="Inbox.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><path d="M4 5h16v14H4z"/><path d="M4 8l8 5 8-5"/></svg>
+        Inbox <span class="nav-badge">3</span>
+      </a>
+      <a class="nav-item" href="Employees.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 20a5.5 5.5 0 0 1 11 0"/><path d="M16 5.5a3 3 0 0 1 0 5.6"/><path d="M18 20a5 5 0 0 0-3-4.6"/></svg>
+        Employees
+      </a>
+      <a class="nav-item" href="Organization_Chart.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-2h12v2M12 12v2"/></svg>
+        Organization Chart
+      </a>
+      <a class="nav-item" href="Leaves.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9h18M8 2.5v4M16 2.5v4"/></svg>
+        Leaves <span class="nav-badge">5</span>
+      </a>
+      <a class="nav-item" href="Goals.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="0.8" fill="currentColor"/></svg>
+        Goals
+      </a>
+      <a class="nav-item" href="Recruitment.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+        Recruitment <span class="nav-badge">6</span>
+      </a>
+      <a class="nav-item" href="Documents.html">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 13h6M9 17h6"/></svg>
+        Documents <span class="nav-badge">6</span>
+      </a>
+      <details class="nav-group current" open>
+        <summary class="nav-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1.08 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          Settings
+          <svg class="nav-chev" viewBox="0 0 24 24" fill="none" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg>
+        </summary>
+        <div class="nav-sub">
+          <a class="nav-subitem active" href="DocTypes.html">Documents Types</a>
+          <a class="nav-subitem" href="JobCategories.html">Job Categories</a>
+        </div>
+      </details>
+    </nav>
+
+    <div class="sidebar-spacer"></div>
+
+    <div class="me">
+      <div class="me-av">HI</div>
+      <div class="me-text">
+        <div class="me-name">Hany Ibrahim</div>
+        <div class="me-role">HR Manager</div>
+      </div>
+      <span class="me-cog"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg></span>
+    </div>
+  </aside>
+
+  <!-- ══════════════════ MAIN ══════════════════ -->
+  <main class="main">
+    <div class="topbar">
+      <button class="menu-toggle" id="vs-menu" aria-label="Menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <h1 class="page-title">Documents Types</h1>
+    </div>
+
+    <div class="emp-scroll">
+
+<div class="card">
+
+  <div class="card-header">
+    <h1>Document types</h1>
+    <span class="badge-new">Settings</span>
+  </div>
+
+  <!-- Document types (offered in Documents › Add document) -->
+  <div class="section">
+    <div class="section-head">
+      <div class="section-label">Document types</div>
+      <span class="q-count" id="t-count"></span>
+    </div>
+
+    <div class="table-wrap">
+      <table class="types">
+        <thead>
+          <tr>
+            <th class="row-num">#</th>
+            <th style="width:26%">Document Type Name</th>
+            <th>Document Type Description</th>
+            <th class="col-center">Mandatory</th>
+            <th>Print Template</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="t-body"><!-- rows injected by JS --></tbody>
+      </table>
+    </div>
+
+    <button class="add-row" id="add-row">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
+      Add document type
+    </button>
+  </div>
+
+  <div class="footer">
+    <button class="btn" id="cancel">Cancel</button>
+    <button class="btn btn-primary" id="save">Save</button>
+  </div>
+
+</div>
+
+    </div><!-- /emp-scroll -->
+  </main>
+</div><!-- /app -->
+
+<!-- Print template editor -->
+<div class="modal-back" id="tpl-modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tpl-modal-title">
+    <div class="modal-head">
+      <div>
+        <h2 id="tpl-modal-title">Print template</h2>
+        <div class="modal-sub" id="tpl-modal-sub"></div>
+      </div>
+      <button class="modal-close" id="tpl-close" aria-label="Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2.2"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <span class="tpl-label">Insert employee field</span>
+      <div class="tpl-fields" id="tpl-fields"></div>
+      <textarea class="tpl-text" id="tpl-text" placeholder="Write the letter text here. Leave it empty if this document type isn't printed."></textarea>
+      <span class="tpl-hint">Separate paragraphs with a blank line. Fields in {{ }} are filled with the employee's details when the template is printed from Documents. The letterhead, date, title and signature are added automatically.</span>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" id="tpl-cancel">Cancel</button>
+      <button class="btn btn-primary" id="tpl-save">Apply</button>
+    </div>
+  </div>
+</div>
+
+<div class="vs-toast" id="vs-toast">
+  <svg viewBox="0 0 24 24" fill="none"><path d="M20 6L9 17l-5-5"/></svg>
+  <span id="vs-toast-msg">Done</span>
+</div>
+
+<script src="doc-types.js"></script>
+<script>
+(function(){
+  /* ---------- toast ---------- */
+  var t;
+  function toast(msg){
+    var el=document.getElementById('vs-toast');
+    document.getElementById('vs-toast-msg').textContent=msg;
+    el.classList.add('show'); clearTimeout(t);
+    t=setTimeout(function(){el.classList.remove('show');},2400);
+  }
+
+  /* ---------- sample document types ----------
+     loaded from doc-types.js — the same list Documents.html uses.
+     mandatory = every employee must have this document on file
+     template  = print template text ('' = can't be printed) */
+  var nextId = 1;
+  function dt(name, desc, mandatory, template){
+    return { id:nextId++, name:name, desc:desc||'', mandatory:!!mandatory, template:template||'' };
+  }
+  var types = (window.DOC_TYPES || []).map(function(x){
+    return dt(x.name, x.desc, x.mandatory, x.template);
+  });
+
+  function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;'); }
+  function find(id){ return types.filter(function(x){ return x.id===id; })[0]; }
+
+  var editIcon = '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M6 9V3h12v6M6 18H4v-6h16v6h-2M8 14h8v6H8z"/></svg>';
+  function tplCell(x){
+    return x.template.trim()
+      ? '<button class="tpl-btn has" data-tpl="'+x.id+'" title="Edit print template">'+editIcon+'Edit template</button>'
+      : '<button class="tpl-btn none" data-tpl="'+x.id+'" title="Add a print template">'+editIcon+'Add template</button>';
+  }
+
+  function render(){
+    var body = document.getElementById('t-body');
+    if(!types.length){
+      body.innerHTML = '<tr class="empty-row"><td colspan="6">No document types yet. Click “Add document type” to create one.</td></tr>';
+    } else {
+      body.innerHTML = types.map(function(x, i){
+        return '<tr data-id="'+x.id+'">'+
+          '<td class="row-num">'+(i+1)+'</td>'+
+          '<td><input class="cell-input" data-f="name" placeholder="e.g. National ID" value="'+esc(x.name)+'"></td>'+
+          '<td><input class="cell-input" data-f="desc" placeholder="Short description (optional)" value="'+esc(x.desc)+'"></td>'+
+          '<td class="col-center"><input type="checkbox" class="chk" data-f="mandatory" aria-label="Mandatory"'+(x.mandatory?' checked':'')+'></td>'+
+          '<td>'+tplCell(x)+'</td>'+
+          '<td><button class="del-btn" title="Delete document type" aria-label="Delete document type">'+
+            '<svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>'+
+          '</button></td>'+
+        '</tr>';
+      }).join('');
+    }
+    document.getElementById('t-count').textContent =
+      types.length + (types.length===1 ? ' document type' : ' document types');
+  }
+
+  /* ---------- interactions ---------- */
+  var body = document.getElementById('t-body');
+
+  /* typing in the name / description boxes */
+  body.addEventListener('input', function(e){
+    var el = e.target, tr = el.closest('tr[data-id]');
+    if(!tr || el.type==='checkbox') return;
+    find(Number(tr.dataset.id))[el.dataset.f] = el.value;
+    el.classList.remove('invalid');
+  });
+
+  /* Mandatory checkbox */
+  body.addEventListener('change', function(e){
+    var el = e.target, tr = el.closest('tr[data-id]');
+    if(!tr || el.type!=='checkbox') return;
+    find(Number(tr.dataset.id)).mandatory = el.checked;
+  });
+
+  /* delete a row */
+  body.addEventListener('click', function(e){
+    var btn = e.target.closest('.del-btn');
+    if(!btn) return;
+    var id = Number(btn.closest('tr').dataset.id);
+    var x = find(id);
+    types = types.filter(function(y){ return y.id!==id; });
+    render();
+    toast('Document type deleted' + (x.name.trim() ? ' · '+x.name.trim() : ''));
+  });
+
+  document.getElementById('add-row').addEventListener('click', function(){
+    types.push(dt('', '', false));
+    render();
+    var rows = body.querySelectorAll('tr[data-id]');
+    rows[rows.length-1].querySelector('[data-f="name"]').focus();
+  });
+
+  /* print template — edit in a dialog; Apply stores it on the row */
+  var tplModal = document.getElementById('tpl-modal');
+  var tplText  = document.getElementById('tpl-text');
+  var tplRowId = null;
+
+  document.getElementById('tpl-fields').innerHTML = (window.DOC_TEMPLATE_FIELDS || []).map(function(f){
+    return '<button class="tpl-chip" type="button" data-field="'+esc(f)+'">'+esc(f)+'</button>';
+  }).join('');
+
+  /* clicking a field inserts {{Field}} at the cursor */
+  document.getElementById('tpl-fields').addEventListener('click', function(e){
+    var chip = e.target.closest('.tpl-chip');
+    if(!chip) return;
+    var token = '{{'+chip.dataset.field+'}}';
+    var a = tplText.selectionStart, b = tplText.selectionEnd;
+    tplText.value = tplText.value.slice(0, a) + token + tplText.value.slice(b);
+    tplText.focus();
+    tplText.selectionStart = tplText.selectionEnd = a + token.length;
+  });
+
+  function openTpl(x){
+    tplRowId = x.id;
+    document.getElementById('tpl-modal-sub').textContent = x.name.trim() || 'New document type';
+    tplText.value = x.template;
+    tplModal.classList.add('open');
+    tplText.focus();
+  }
+  function closeTpl(){ tplModal.classList.remove('open'); tplRowId = null; }
+
+  body.addEventListener('click', function(e){
+    var btn = e.target.closest('[data-tpl]');
+    if(btn) openTpl(find(Number(btn.dataset.tpl)));
+  });
+  document.getElementById('tpl-save').addEventListener('click', function(){
+    var x = find(tplRowId);
+    if(x){
+      x.template = tplText.value.replace(/\s+$/, '');
+      render();
+      toast((x.template ? 'Template updated' : 'Template removed') + (x.name.trim() ? ' · '+x.name.trim() : ''));
+    }
+    closeTpl();
+  });
+  document.getElementById('tpl-close').addEventListener('click', closeTpl);
+  document.getElementById('tpl-cancel').addEventListener('click', closeTpl);
+  tplModal.addEventListener('click', function(e){ if(e.target===tplModal) closeTpl(); });
+  document.addEventListener('keydown', function(e){
+    if(e.key==='Escape' && tplModal.classList.contains('open')) closeTpl();
+  });
+
+  /* save — every type needs a name, and names must be unique */
+  document.getElementById('save').addEventListener('click', function(){
+    var seen = {}, firstBad = null, msg = '';
+    body.querySelectorAll('tr[data-id]').forEach(function(tr){
+      var x = find(Number(tr.dataset.id));
+      var input = tr.querySelector('[data-f="name"]');
+      var key = x.name.trim().toLowerCase();
+      var bad = !key ? 'Every document type needs a name'
+              : seen[key] ? 'Document type names must be unique' : '';
+      seen[key] = true;
+      input.classList.toggle('invalid', !!bad);
+      if(bad && !firstBad){ firstBad = input; msg = bad; }
+    });
+    if(firstBad){ firstBad.focus(); toast(msg); return; }
+    toast('Saved · '+types.length+(types.length===1?' document type':' document types'));
+  });
+
+  document.getElementById('cancel').addEventListener('click', function(){
+    location.reload();   // mockup: discard edits by reloading the sample data
+  });
+
+  /* ---------- sidebar (shared) ---------- */
+  var mt=document.getElementById('vs-menu');
+  if(mt) mt.addEventListener('click',function(){ document.getElementById('sidebar').classList.toggle('open'); });
+
+  render();
+})();
+</script>
+<script src="page-info.js"></script>
+
+</body>
+</html>

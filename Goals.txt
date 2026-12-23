@@ -1,0 +1,5 @@
+- Employee selects his goals (from a list) at the beginning of each quarter
+- Goal status remains pending till the manager approved
+- Status: Approved or Pending. Goals are approved by the employee's manager, not by HR.
+- Result: how much of the goal was accomplished, as a percentage. The manager enters it after   the quarter ends, so it stays blank for quarters that are still running. Green = 80% or more, amber = 50% to 79%, red = below 50%.
+- HR user just view the data. No Editing is allowed
