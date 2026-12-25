@@ -648,7 +648,8 @@ DATA.awayUntil = function (name) {   /* the end of an approved leave covering to
 DATA.waitingNote = function (l) {
   if (l.status !== "Pending" && l.status !== "Cancellation requested") return "";
   var a = DATA.approverOf(l.employee), until = a && DATA.awayUntil(a);
-  return until ? "Waiting for " + a + ", on leave until " + VS.fmtDate(until) + "." : "";
+  if (!until) return "";
+  return a === ME ? "Waiting for you: you are on leave until " + VS.fmtDate(until) + "." : "Waiting for " + a + ", on leave until " + VS.fmtDate(until) + ".";
 };
 function leaveStatusCell(v, r) {
   return VS.badge(v, LEAVE_TONES[v] || "neutral") + (Number(r.overBalance) > 0 && v !== "Declined" && v !== "Withdrawn" && v !== "Cancelled"
@@ -656,8 +657,7 @@ function leaveStatusCell(v, r) {
 }
 function leaveDatesText(l) { return VS.fmtDate(l.from) + (l.to !== l.from ? " – " + VS.fmtDate(l.to) : ""); }
 /* Fields every leave view shows, after the request itself */
-var LEAVE_RESULT_FIELDS = [
-  { section: "Decision" },
+var LEAVE_RESULT_FIELDS = [   /* view only (form: false), so no section heading: it would show empty in the Edit panel */
   { name: "status", label: "Status", type: "status", form: false, options: LEAVE_STATUSES, tones: LEAVE_TONES, show: function (v, r) { return leaveStatusCell(v, r); } },
   { name: "overBalance", label: "Over balance", form: false, when: function (r) { return Number(r.overBalance) > 0; },
     show: function (v, r) { return VS.esc(v + " day" + (v > 1 ? "s" : "") + " more than the balance when it was sent") + (r.extra ? " · " + VS.badge(r.extra, "info") : ""); } },
@@ -668,7 +668,9 @@ var LEAVE_RESULT_FIELDS = [
   { name: "decidedBy", label: "Decided by", form: false, when: function (r) { return !!r.decided; } },
   { name: "decided", label: "Decided on", type: "date", form: false, when: function (r) { return !!r.decided; } },
   { name: "note", label: "Manager's note", form: false, full: true, when: function (r) { return !!r.note; } },
-  { name: "cancelReason", label: "Reason for cancelling", form: false, full: true, when: function (r) { return !!r.cancelReason; } }
+  { name: "cancelReason", label: "Reason for cancelling", form: false, full: true, when: function (r) { return !!r.cancelReason; } },
+  { name: "cancelDeclineNote", label: "Cancellation declined", form: false, full: true, when: function (r) { return !!r.cancelDeclineNote; },
+    show: function (v, r) { return VS.esc(v) + (r.cancelDecided ? '<span class="cell-sub">On ' + VS.fmtDate(r.cancelDecided) + "</span>" : ""); } }
 ];
 
 /* Live note under the dates of the leave form: working days, the balance, and a warning when the request
@@ -707,8 +709,7 @@ DATA.canAddGoals = function (q) { var p = DATA.period(q); return !!p.addBy && TO
 DATA.canRate = function (q) { var p = DATA.period(q); return !!p.rateFrom && TODAY >= p.rateFrom && TODAY <= p.rateTo; };
 DATA.openQuarters = function () { return DATA.quarters.filter(DATA.canAddGoals); };
 function resultCell(v) { return v == null || v === "" ? "" : pctMeter(Number(v), [80, 50]); }
-var GOAL_RESULT_FIELDS = [
-  { section: "Approval and rating" },
+var GOAL_RESULT_FIELDS = [   /* view only, so no section heading (it would show empty in the Edit panel) */
   { name: "status", label: "Status", type: "status", form: false, options: GOAL_STATUSES, tones: GOAL_TONES },
   { name: "addedBy", label: "Added by", form: false, when: function (r) { return !!r.addedBy && r.addedBy !== r.employee; } },
   { name: "returnNote", label: "Manager's comment", form: false, full: true, when: function (r) { return !!r.returnNote; } },
@@ -799,6 +800,10 @@ DATA.inboxFor = function (role, me) {
     add({ title: "Leave " + l.status.toLowerCase() + " – " + l.ref, type: "Leave", kind: "Information", received: l.decided,
       details: "Your " + l.type.toLowerCase() + " leave, " + leaveDatesText(l) + ", was " + l.status.toLowerCase() + " by " + (l.decidedBy || "your manager") + "." + (l.note ? " " + l.note : ""),
       link: "MyLeaves.html#view/" + VS.slug(l.ref) });
+  });
+  DATA.leaves.filter(function (l) { return l.employee === me && l.cancelDeclineNote && l.cancelDecided >= recent; }).forEach(function (l) {
+    add({ title: "Cancellation declined – " + l.ref, type: "Leave", kind: "Information", received: l.cancelDecided,
+      details: "Your " + l.type.toLowerCase() + " leave, " + leaveDatesText(l) + ", stays approved. " + l.cancelDeclineNote, link: "MyLeaves.html#view/" + VS.slug(l.ref) });
   });
   DATA.goals.filter(function (g) { return g.employee === me; }).forEach(function (g) {
     if (g.status === "Draft" && g.returnNote) add({ title: "Goal returned – " + g.goal, type: "Goal", kind: "Action needed", received: g.added,

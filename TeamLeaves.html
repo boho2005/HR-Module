@@ -14,23 +14,51 @@
 <script src="js/vs.js"></script>
 <script src="site.js"></script>
 <script>
-/* Manager: leave requests of direct reports. Approve / Decline a pending request; approve or decline a cancellation. */
+/* Manager: leave requests of direct reports. Approve / Decline a pending request; approve or decline a cancellation.
+   The Edit panel repeats what the decision needs (dates, days, balance, over balance, who else is off) as locked text. */
 var team = DATA.leaves.filter(function (l) { return DATA.approverOf(l.employee) === ME; });
-team.forEach(function (l) { if (!l.created) l.created = stamp(l.requested); });
 var away = DATA.awayUntil(ME);
-var decide = function (r) { r.decided = TODAY; r.decidedBy = ME; };
+var crew = [ME].concat(DATA.team(ME).map(function (e) { return e.name; }));
+function isOpen(r) { return r.status === "Pending" || r.status === "Cancellation requested"; }
+function balanceText(r) {
+  if (!DATA.entitlement[r.type]) return r.type + " leave has no balance";
+  var y = yearOf(r.from), left = DATA.left(r.employee, r.type, y) + (isTakenStatus(r.status) ? r.days - (r.extra === "Unpaid" ? r.overBalance || 0 : 0) : 0);
+  return left + " " + r.type.toLowerCase() + " day" + (left === 1 ? "" : "s") + " left in " + y;
+}
+/* Team members (and you) away or waiting on any of the request's days */
+function alsoOff(r) {
+  return DATA.leaves.filter(function (l) {
+    return l !== r && l.employee !== r.employee && crew.indexOf(l.employee) !== -1 && (isTakenStatus(l.status) || l.status === "Pending") && l.from <= r.to && l.to >= r.from;
+  }).map(function (l) {
+    var from = l.from < r.from ? r.from : l.from, to = l.to > r.to ? r.to : l.to;
+    return (l.employee === ME ? "You" : l.employee) + " (" + (l.status === "Pending" ? "waiting" : "approved") + "), " + leaveDatesText({ from: from, to: to });
+  });
+}
+/* Locked copies for the Edit panel, a sort key (open requests first, oldest request first; then by start date, newest first) */
+function prep(r) {
+  r._dates = leaveDatesText(r); r._days = r.days + " day" + (r.days == 1 ? "" : "s"); r._balance = balanceText(r);
+  r._over = Number(r.overBalance) > 0 ? r.overBalance + " day" + (r.overBalance > 1 ? "s" : "") : "";
+  var off = alsoOff(r); r._alsoOff = off.length ? off.join("\n") : "No one else";
+  r.dates = r.from;
+  r.queue = isOpen(r) ? "0" + r.requested : "1" + (99999999 - Number(r.from.replace(/-/g, "")));
+  if (!r.created) r.created = stamp(r.requested);
+}
+team.forEach(prep);
+var decide = function (r) { r.decided = TODAY; r.decidedBy = ME; team.forEach(prep); };
+var showing = function (cond) { return function (r, isNew) { return !isNew && cond(r); }; };
 VS.list({
   group: "My Team", title: "Team Leaves", singular: "Leave request", name: "ref",
   desc: "Leave requests from your team. Open one and choose Edit to decide.",
   formDesc: "Approve or decline the request. The employee sees your decision in their inbox.",
   note: (away ? "<strong>You are on leave until " + VS.fmtDate(away) + ".</strong> Your team's requests wait for your return; they are not passed to your manager. " : "") +
-    "A request marked <strong>over balance</strong> needs more days than the employee has left. If you approve it, choose whether the extra days are taken from next year or unpaid.",
-  columns: ["ref", "employee", "type", "from", "days", "status"],
-  sub: "reason", tile: "type",
-  sort: { name: "from", dir: -1 },
+    "Requests waiting for you come first, oldest first. A request marked <strong>over balance</strong> needs more days than the employee has left; if you approve it, choose whether the extra days are taken from next year or unpaid.",
+  columns: ["ref", "employee", "type", "dates", "days", "status"],
+  sub: function (r) { return r.status === "Cancellation requested" ? "Wants to cancel: " + (r.cancelReason || "") : r.reason || ""; },
+  tile: "type",
+  sort: { name: "queue", dir: 1 },
   filters: ["employee", "type", "status", "from"],
   tabs: [
-    { label: "To decide", danger: true, where: function (r) { return r.status === "Pending" || r.status === "Cancellation requested"; } },
+    { label: "To decide", danger: true, where: isOpen },
     { label: "Approved", where: function (r) { return r.status === "Approved"; } },
     { label: "All", where: function () { return true; } }
   ],
@@ -39,16 +67,23 @@ VS.list({
     { name: "ref", label: "Reference", form: false },
     { name: "employee", label: "Employee", readonly: true, link: function (v) { return "MyTeam.html#view/" + VS.slug(v); } },
     { name: "type", label: "Leave type", readonly: true, icons: LEAVE_ICONS },
-    { name: "from", label: "From", type: "date", readonly: true },
-    { name: "to", label: "To", type: "date", readonly: true },
+    { name: "dates", label: "Dates", type: "date", form: false, show: function (v, r) { return leaveDatesText(r); } },
+    { name: "from", label: "From", type: "date", form: false, view: false },
+    { name: "_dates", label: "Dates", readonly: true, view: false },
     { name: "days", label: "Working days", type: "number", form: false, show: function (v) { return v + " day" + (v == 1 ? "" : "s"); } },
-    { name: "balance", label: "Balance before this request", form: false, when: function (r) { return !!DATA.entitlement[r.type]; },
-      show: function (v, r) {
-        var y = yearOf(r.from), left = DATA.left(r.employee, r.type, y) + (isTakenStatus(r.status) ? r.days - (r.extra === "Unpaid" ? r.overBalance || 0 : 0) : 0);
-        return left + " " + r.type.toLowerCase() + " days left in " + y;
-      } },
+    { name: "_days", label: "Working days", readonly: true, view: false },
+    { name: "balance", label: "Balance before this request", form: false, when: function (r) { return !!DATA.entitlement[r.type]; }, show: function (v, r) { return balanceText(r); } },
+    { name: "_balance", label: "Balance before this request", readonly: true, view: false },
+    { name: "_over", label: "Over balance by", readonly: true, view: false, formWhen: showing(function (r) { return r.status === "Pending" && Number(r.overBalance) > 0; }) },
     { name: "reason", label: "Reason", type: "textarea", full: true, readonly: true },
-    { name: "requested", label: "Requested on", type: "date", form: false }
+    { name: "_cancel", label: "Reason for cancelling", type: "textarea", full: true, readonly: true, view: false,
+      formWhen: showing(function (r) { r._cancel = r.cancelReason || ""; return r.status === "Cancellation requested"; }) },
+    { name: "alsoOff", label: "Also off on these days", form: false, full: true, show: function (v, r) {
+        var off = alsoOff(r); return off.length ? off.map(VS.esc).join("<br>") : '<span class="cell-muted">No one else</span>';
+      } },
+    { name: "_alsoOff", label: "Also off on these days", type: "textarea", full: true, readonly: true, view: false },
+    { name: "requested", label: "Requested on", type: "date", form: false },
+    { name: "queue", label: "Order", form: false, view: false }
   ].concat(LEAVE_RESULT_FIELDS),
   editActions: [
     { label: "Approve", icon: "check", tone: "success", when: function (r) { return r.status === "Pending" && !(Number(r.overBalance) > 0); },
@@ -65,8 +100,8 @@ VS.list({
       set: function (r) { r.status = "Cancelled"; decide(r); }, toast: "Leave cancelled. The days are back in the balance." },
     { label: "Decline cancellation", icon: "x", tone: "danger", when: function (r) { return r.status === "Cancellation requested"; },
       title: "Keep the leave", message: "The leave stays approved. The employee sees your reason.", submit: "Decline cancellation",
-      fields: [{ name: "note", label: "Reason", type: "textarea", required: true, full: true }],
-      set: function (r, v) { r.status = "Approved"; r.note = v.note; r.cancelReason = r.cancelReason + " (declined)"; decide(r); }, toast: "Cancellation declined." }
+      fields: [{ name: "cancelDeclineNote", label: "Reason", type: "textarea", required: true, full: true }],
+      set: function (r, v) { r.status = "Approved"; r.cancelDeclineNote = v.cancelDeclineNote; r.cancelDecided = TODAY; team.forEach(prep); }, toast: "Cancellation declined. The leave stays approved." }
   ],
   records: live(team)
 });
@@ -75,7 +110,7 @@ lockSave("The request is the employee's and cannot be changed. Use Approve or De
 /* Edit only while there is something to decide: a pending request, or a request to cancel an approved leave */
 editWhen(team, function (r) {
   var first = r.employee.split(" ")[0], on = r.decided ? " on " + VS.fmtDate(r.decided) : "";
-  if (r.status === "Pending" || r.status === "Cancellation requested") return "";
+  if (isOpen(r)) return "";
   if (r.status === "Approved") return "Approved" + on + "." + (r.from > TODAY ? " If " + first + " asks to cancel it, you decide here." : "");
   if (r.status === "Declined") return "Declined" + on + ".";
   if (r.status === "Withdrawn") return "Withdrawn by " + first + ".";
