@@ -15,48 +15,75 @@
 <script src="site.js"></script>
 <script>
 /* Manager: a month view of the team's leaves, to spot overlaps before approving.
-   Approved leave is green, requests still waiting are amber; Fridays, Saturdays and public holidays are shaded. */
+   Each working day shows the leave type (R, C, S, U): solid green = approved, amber dashed = waiting for approval,
+   solid amber = a cancellation waiting for your decision. Click a leave to open the request.
+   Weekends are grey, public holidays blue; today's column is tinted. The last row counts the people off each day. */
 var ui = VS.ui, people = [ME].concat(DATA.team(ME).map(function (e) { return e.name; }));
-var month = TODAY.slice(0, 7);   /* "2026-12" */
+var THIS_MONTH = TODAY.slice(0, 7), month = THIS_MONTH;
 var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+var WD = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"], LETTER = { Regular: "R", Casual: "C", Sick: "S", Unpaid: "U" };
+var TONE = {
+  approved: "background:var(--badge-success-fg);color:#fff;",
+  waiting: "background:var(--badge-warning-bg);color:var(--badge-warning-fg);border:1.5px dashed var(--badge-warning-fg);",
+  cancel: "background:var(--badge-warning-fg);color:#fff;",
+  weekend: "background:var(--slate-100);",
+  holiday: "background:var(--tag-navy-bg);color:var(--tag-navy-fg);"
+};
+var TODAY_BG = "background:var(--primary-50);";
 function iso(y, m, d) { return y + "-" + ("0" + m).slice(-2) + "-" + ("0" + d).slice(-2); }
 function shift(n) { var y = +month.slice(0, 4), m = +month.slice(5) + n; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } month = y + "-" + ("0" + m).slice(-2); }
+function kindOf(l) { return l.status === "Pending" ? "waiting" : l.status === "Cancellation requested" ? "cancel" : "approved"; }
 function calendar() {
   var y = +month.slice(0, 4), m = +month.slice(5), n = new Date(y, m, 0).getDate(), days = [];
-  for (var d = 1; d <= n; d++) { var dt = new Date(y, m - 1, d), i = iso(y, m, d); days.push({ iso: i, d: d, wd: "SMTWTFS"[dt.getDay()], off: dt.getDay() === 5 || dt.getDay() === 6, hol: DATA.holidayName(i) }); }
-  var cellBase = "height:24px;border-radius:4px;";
+  for (var d = 1; d <= n; d++) {
+    var dt = new Date(y, m - 1, d), i = iso(y, m, d);
+    days.push({ iso: i, d: d, wd: WD[dt.getDay()], off: dt.getDay() === 5 || dt.getDay() === 6, hol: DATA.holidayName(i), today: i === TODAY });
+  }
+  var leaves = {};   /* person -> visible requests */
+  people.forEach(function (p) { leaves[p] = DATA.leaves.filter(function (l) { return l.employee === p && (isTakenStatus(l.status) || l.status === "Pending"); }); });
+  function on(p, x) { return leaves[p].filter(function (q) { return q.from <= x.iso && q.to >= x.iso; })[0]; }
+  var box = "display:flex;align-items:center;justify-content:center;height:24px;border-radius:4px;font-size:11px;font-weight:600;text-decoration:none;";
   var head = '<tr><th style="width:150px">Team member</th>' + days.map(function (x) {
-    return '<th style="padding:4px 0;text-align:center;' + (x.iso === TODAY ? "color:var(--color-link);" : "") + '" title="' + VS.esc(x.hol) + '"><span style="display:block;font-size:10px;font-weight:400">' + x.wd + "</span>" + x.d + "</th>";
+    return '<th style="padding:4px 0;text-align:center;' + (x.today ? TODAY_BG + "color:var(--color-link);" : "") + '"' + (x.hol ? ' title="' + VS.esc(x.hol) + '"' : x.today ? ' title="Today"' : "") + ">" +
+      '<span style="display:block;font-size:10px;font-weight:400">' + x.wd + "</span>" + x.d + "</th>";
   }).join("") + "</tr>";
   var rows = people.map(function (p) {
-    var mine = DATA.leaves.filter(function (l) { return l.employee === p && (isTakenStatus(l.status) || l.status === "Pending"); });
     return '<tr><td style="padding:6px 8px"><a class="cell-title" href="' + (p === ME ? "MyLeaves.html" : "MyTeam.html#view/" + VS.slug(p)) + '">' + VS.esc(p) + "</a>" + (p === ME ? '<span class="cell-sub">You</span>' : "") + "</td>" +
       days.map(function (x) {
-        var l = mine.filter(function (q) { return q.from <= x.iso && q.to >= x.iso; })[0], style = cellBase, tip = x.hol;
-        if (x.off || x.hol) style += "background:var(--slate-100);";
+        var cell = '<div style="' + box + '"></div>', l = !x.off && !x.hol && on(p, x);
+        if (x.hol) cell = '<div style="' + box + TONE.holiday + '" title="' + VS.esc(x.hol) + '">H</div>';
+        else if (x.off) cell = '<div style="' + box + TONE.weekend + '"></div>';
         else if (l) {
-          var waiting = l.status === "Pending";
-          style += waiting ? "background:var(--badge-warning-bg);border:1.5px dashed var(--badge-warning-fg);" : "background:var(--badge-success-fg);";
-          tip = p + ": " + l.type + " leave, " + l.status + " (" + l.ref + ")";
+          var k = kindOf(l), tip = p + ": " + l.type + " leave, " + leaveDatesText(l) + " (" + l.ref + "), " + l.status.toLowerCase() + (k === "cancel" ? ": waiting for your decision" : "") + ". Click to open.";
+          cell = '<a href="' + (p === ME ? "MyLeaves.html" : "TeamLeaves.html") + "#view/" + VS.slug(l.ref) + '" style="' + box + TONE[k] + 'cursor:pointer" title="' + VS.esc(tip) + '">' + LETTER[l.type] + "</a>";
         }
-        return '<td style="padding:2px 1px;border-left:0;border-right:0"><div style="' + style + '" title="' + VS.esc(tip) + '"></div></td>';
+        return '<td style="padding:2px 1px;border-left:0;border-right:0;' + (x.today ? TODAY_BG : "") + '">' + cell + "</td>";
       }).join("") + "</tr>";
   }).join("");
-  var swatch = function (s, label) { return '<span style="display:inline-flex;align-items:center;gap:6px;margin-right:16px"><span style="display:inline-block;width:16px;height:12px;border-radius:3px;' + s + '"></span>' + label + "</span>"; };
-  return '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px">' +
+  /* People off each working day (approved or waiting); 2 or more is highlighted */
+  var foot = '<tr><td style="padding:6px 8px"><strong>People off</strong><span class="cell-sub">Approved or waiting</span></td>' + days.map(function (x) {
+    if (x.off || x.hol) return '<td style="padding:2px 1px;border-left:0;border-right:0;' + (x.today ? TODAY_BG : "") + '"></td>';
+    var who = people.filter(function (p) { return on(p, x); }), nOff = who.length;
+    var style = box + (nOff >= 2 ? TONE.waiting.replace("border:1.5px dashed var(--badge-warning-fg);", "") : "color:var(--color-muted);");
+    return '<td style="padding:2px 1px;border-left:0;border-right:0;' + (x.today ? TODAY_BG : "") + '"><div style="' + style + '"' + (nOff ? ' title="' + VS.esc(who.join(", ")) + '"' : "") + ">" + (nOff || "") + "</div></td>";
+  }).join("") + "</tr>";
+  var swatch = function (s, text, label) { return '<span style="display:inline-flex;align-items:center;gap:6px;margin-right:14px"><span style="' + box + "width:18px;height:16px;" + s + '">' + (text || "") + "</span>" + label + "</span>"; };
+  return '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;flex-wrap:wrap">' +
     '<div style="display:flex;align-items:center;gap:8px"><button class="icon-btn icon-btn--secondary" type="button" data-month="-1" aria-label="Previous month">' + VS.icon("chevron-left") + "</button>" +
-    "<strong>" + MONTHS[m - 1] + " " + y + '</strong><button class="icon-btn icon-btn--secondary" type="button" data-month="1" aria-label="Next month">' + VS.icon("chevron-right") + "</button></div>" +
-    '<div class="cell-muted">' + swatch("background:var(--badge-success-fg)", "Approved") + swatch("background:var(--badge-warning-bg);border:1.5px dashed var(--badge-warning-fg)", "Waiting for approval") +
-    swatch("background:var(--slate-100)", "Weekend or public holiday") + "</div></div>" +
-    '<table class="table" style="table-layout:fixed;width:100%"><thead>' + head + "</thead><tbody>" + rows + "</tbody></table>";
+    '<strong style="min-width:120px;text-align:center">' + MONTHS[m - 1] + " " + y + '</strong><button class="icon-btn icon-btn--secondary" type="button" data-month="1" aria-label="Next month">' + VS.icon("chevron-right") + "</button>" +
+    '<button class="btn btn--secondary btn--sm" type="button" data-today' + (month === THIS_MONTH ? " disabled" : "") + ">Today</button></div>" +
+    '<div class="cell-muted"><strong style="margin-right:8px">Colour = status</strong>' + swatch(TONE.approved, "", "Approved") + swatch(TONE.waiting, "", "Waiting for approval") + swatch(TONE.cancel, "", "Cancellation to decide") +
+    swatch(TONE.holiday, "H", "Public holiday") + swatch(TONE.weekend, "", "Weekend") + "</div></div>" +
+    '<p class="cell-muted" style="margin:0;padding:0 16px 8px"><strong style="margin-right:8px">Letter = leave type</strong>R Regular · C Casual · S Sick · U Unpaid. Click a leave to open the request.</p>' +
+    '<table class="table" style="table-layout:fixed;width:100%"><thead>' + head + "</thead><tbody>" + rows + "</tbody><tfoot>" + foot + "</tfoot></table>";
 }
 VS.page({
-  title: "Team Calendar", desc: "Your team's leaves by month. Hover a day for details.",
+  group: "My Team", title: "Team Calendar", desc: "Your team's leaves by month. Click a leave to open the request and decide.",
   body: function () { return '<div data-cal>' + ui.card({ title: "Leaves", subtitle: "You and the people who report to you", flush: true, body: calendar() }) + "</div>"; },
   ready: function (main) {
     main.addEventListener("click", function (e) {
-      var b = e.target.closest("[data-month]"); if (!b) return;
-      shift(+b.getAttribute("data-month"));
+      var b = e.target.closest("[data-month],[data-today]"); if (!b) return;
+      if (b.hasAttribute("data-today")) month = THIS_MONTH; else shift(+b.getAttribute("data-month"));
       main.querySelector("[data-cal] .card__body").innerHTML = calendar();
     });
   }

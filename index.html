@@ -28,7 +28,7 @@ function approvedDays(type) { return DATA.leaves.filter(function (l) { return l.
 
 function hrDashboard() {
 VS.page({
-  title: "Dashboard", desc: "Good morning, Hany",
+  group: "Home", title: "Dashboard", desc: "Good morning, Hany",
   body: function () {
     return ui.row([
       ui.stat({ label: "Employees", value: working.length, icon: "users", note: "working" }),
@@ -67,7 +67,7 @@ function employeeDashboard() {
   var missingMine = DATA.missingDocs()[ME] || [];
   var reg = DATA.left(ME, "Regular"), cas = DATA.left(ME, "Casual");
   VS.page({
-    title: "Dashboard", desc: "Good morning, " + ME.split(" ")[0],
+    group: "Home", title: "Dashboard", desc: "Good morning, " + ME.split(" ")[0],
     body: function () {
       return ui.row([
         ui.stat({ label: "Regular days left", value: reg, icon: "plane", danger: reg <= 0, note: "of " + DATA.entitlement.Regular + " in 2026" }),
@@ -108,7 +108,7 @@ function managerDashboard() {
     return [recordLink("TeamGoals.html", g.goal), VS.esc(g.employee), VS.esc(g.status === "Submitted" ? "Goal to approve, " + g.quarter : "Goal to rate (" + g.selfResult + "% self-rating)"), VS.badge(g.status, GOAL_TONES[g.status])];
   }));
   VS.page({
-    title: "Dashboard", desc: "Good morning, " + ME.split(" ")[0] + (meAway ? ". You are on leave until " + VS.fmtDate(meAway) + "; your team's requests wait for your return." : ""),
+    group: "Home", title: "Dashboard", desc: "Good morning, " + ME.split(" ")[0] + (meAway ? ". You are on leave until " + VS.fmtDate(meAway) + "; your team's requests wait for your return." : ""),
     body: function () {
       return ui.row([
         ui.stat({ label: "Leave requests to decide", value: toDecide.length, icon: "plane", danger: toDecide.length > 0, note: "incl. cancellations" }),

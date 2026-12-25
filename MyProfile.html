@@ -23,7 +23,7 @@ function grid(items) {
 }
 var d = function (iso) { return iso ? VS.fmtDate(iso) : "—"; }, t = function (v) { return VS.esc(v || ""); };
 VS.page({
-  title: "My Profile", desc: "Your details. Basic data comes from SharePoint; ask HR to correct anything else.",
+  group: "My File", title: "My Profile", desc: "Your details. Basic data comes from SharePoint; ask HR to correct anything else.",
   body: function () {
     return ui.row([
       ui.card({ title: "Basic information", subtitle: "From SharePoint", body: grid([["Full name", t(e.name)], ["Employee ID", t(e.empId)], ["Telephone", t(e.phone)], ["Email", t(e.email)]]) }),
