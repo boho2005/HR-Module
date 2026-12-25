@@ -14,30 +14,11 @@
 <script src="js/vs.js"></script>
 <script src="site.js"></script>
 <script>
-/* Inbox items are created by the system from the HR data: alerts, missing documents, new candidates, celebrations */
-var items = [];
-DATA.alerts().forEach(function (a) {
-  items.push(a.kind === "Probation"
-    ? { title: "Probation ending – " + a.employee, type: "Probation", kind: "Action needed", received: addDays(a.date, -15), status: "Unread",
-        details: "Probation ends on " + VS.fmtDate(a.date) + " (in " + a.days + " days). Confirm the employee or extend the probation.", link: "Employees.html#view/" + VS.slug(a.employee) }
-    : { title: "Contract ending – " + a.employee, type: "Contract renewal", kind: "Action needed", received: addDays(a.date, -60), status: "Unread",
-        details: "The contract ends on " + VS.fmtDate(a.date) + " (in " + a.days + " days). Prepare a renewal or offboarding.", link: "Employees.html#view/" + VS.slug(a.employee) });
-});
-var missing = DATA.missingDocs();
-Object.keys(missing).forEach(function (n) {
-  items.push({ title: "Missing document – " + n, type: "Document", kind: "Action needed", received: "2026-12-20", status: n === "Nada Salah" ? "Read" : "Unread",
-    details: missing[n].join(" and ") + (missing[n].length > 1 ? " are" : " is") + " mandatory but no file has been uploaded.", link: "Documents.html" });
-});
-DATA.candidates.filter(function (c) { return !(Number(c.human) > 0) && c.ai >= 85 && DATA.posting(c.posting).status === "Open"; }).forEach(function (c) {
-  items.push({ title: "New candidate – " + c.posting, type: "Recruitment", kind: "Action needed", received: c.applied, status: "Unread",
-    details: c.name + " scored " + c.ai + "% on the AI evaluation. Ready for human review.", link: "Candidates.html#view/" + VS.slug(c.name) });
-});
-items.push({ title: "Birthday today – Karim Nour", type: "Birthday", kind: "Information", received: TODAY, status: "Unread", details: "Karim from Development is celebrating his birthday today." });
-items.push({ title: "Work anniversary – Rania Adel", type: "Anniversary", kind: "Information", received: "2026-12-19", status: "Read", details: "Rania completed 5 years at Valleysoft on 19 Dec 2026." });
-
-/* Opening an item marks it as read. The system records this; it is not an edit, so "Updated" stays as it was.
-   Registered before VS.list so the view already shows "Read"; back on the list, the table is redrawn. */
-var records = items.map(function (i) { return Object.assign({ created: stamp(i.received, "07:00") }, i); }), changed = false;
+/* Inbox items are raised by the system from the shared data, for the role you are viewing as (DATA.inboxFor in site.js).
+   Read / done is kept for the session. Viewing or editing an item marks it as read, as in an email client. */
+var items = DATA.inboxFor(ROLE, ME);
+var records = items.map(function (i) { return Object.assign({ created: stamp(i.received, "07:00"), typeText: i.type }, i); }), changed = false;
+SAVE_HOOKS.push(function () { records.forEach(function (r) { DATA.inboxState[ROLE + ":" + r.title] = r.status; }); });
 function markOpened() {
   var m = location.hash.match(/^#view\/(.+)$/);
   if (!m) {
@@ -48,11 +29,28 @@ function markOpened() {
   records.forEach(function (r) { if (r.id === id && r.status === "Unread") { r.status = "Read"; changed = true; } });
 }
 window.addEventListener("hashchange", markOpened);
+/* Opening Edit also marks the item as read (as in an email client). Runs before the kit opens the panel,
+   so the panel already offers "Mark as unread"; the list behind is redrawn right after. */
+document.addEventListener("click", function (e) {
+  var b = e.target.closest && e.target.closest("[data-edit]"); if (!b) return;
+  var tr = b.closest("tr[data-id]"), id = tr && tr.getAttribute("data-id");
+  records.forEach(function (r) {
+    if (r.id === id && r.status === "Unread") {
+      r.status = "Read";
+      setTimeout(function () { var s = document.querySelector("[data-search]"); if (s) s.dispatchEvent(new Event("input")); }, 0);
+    }
+  });
+}, true);
 
+var NOTES = {
+  hr: "Items are created by the system: probation ending (15 days before), contract ending (2 months before), missing mandatory documents, letter requests and new candidates.",
+  manager: "Items are created by the system: leave requests, cancellation requests and goals waiting for you, your team's probation and contract dates, and the answers to your own requests.",
+  employee: "Items are created by the system: decisions on your leave requests, goals returned or ready to rate, letters ready to collect and documents HR still needs."
+};
 VS.list({
   group: "Home", title: "Inbox", singular: "Inbox item", name: "title",
-  desc: "Tasks and notifications the HR module raises for you.",
-  note: "Items are created by the system: probation ending (15 days before), contract ending (2 months before), missing mandatory documents and new candidates. Opening an item marks it as read. Choose Edit to mark it as done, or as unread to come back to it.",
+  desc: "Tasks and notifications for you.",
+  note: NOTES[ROLE] + " Viewing or editing an item marks it as read. Choose Edit to mark it as unread (you go back to the list) or as done.",
   columns: ["title", "type", "kind", "received", "status"],
   sub: "details", tile: "type",
   sort: { name: "received", dir: -1 },
@@ -66,20 +64,25 @@ VS.list({
   deleteHint: "Use it for items that no longer apply.",
   fields: [
     { name: "title", label: "Title", full: true, readonly: true },
-    { name: "type", label: "Type", type: "select", readonly: true, options: ["Probation", "Contract renewal", "Document", "Recruitment", "Birthday", "Anniversary"],
-      icons: { Probation: ["hourglass", "todo"], "Contract renewal": ["file-text", "upload"], Document: ["file-text", "email"], Recruitment: ["user-plus", "call"], Birthday: ["star", "meeting"], Anniversary: ["trophy", "meeting"] } },
+    { name: "type", label: "Type", type: "select", form: false, options: ["Leave", "Goal", "Letter", "Probation", "Contract renewal", "Document", "Recruitment", "Birthday", "Anniversary"],
+      icons: { Leave: ["plane", "call"], Goal: ["target", "todo"], Letter: ["file-text", "upload"], Probation: ["hourglass", "todo"], "Contract renewal": ["file-text", "upload"], Document: ["file-text", "email"],
+        Recruitment: ["user-plus", "call"], Birthday: ["star", "meeting"], Anniversary: ["trophy", "meeting"] } },
+    { name: "typeText", label: "Type", readonly: true, view: false },   /* the Type above, as locked text for the Edit panel (the kit cannot lock a dropdown) */
     { name: "kind", label: "Kind", type: "status", readonly: true, form: false, options: ["Action needed", "Information"], tones: { "Action needed": "warning", Information: "info" } },
     { name: "received", label: "Received on", type: "date", form: false },
     { name: "status", label: "Status", type: "status", form: false, options: ["Unread", "Read", "Done"], tones: { Unread: "primary", Read: "neutral", Done: "success" } },
     { name: "details", label: "Details", type: "textarea", full: true, readonly: true },
     { name: "link", label: "Related record", form: false, when: function (r) { return !!r.link; },
       show: function (v) {
-        var label = /^Employees/.test(v) ? "Go to employee" : /^Candidates/.test(v) ? "Go to candidate" : /^Documents/.test(v) ? "Go to documents" : "Go to record";
+        var label = /^(Employees|MyTeam)/.test(v) ? "Go to employee" : /^Candidates/.test(v) ? "Go to candidate" : /Documents/.test(v) ? "Go to documents" :
+          /Leaves/.test(v) ? "Go to leave request" : /Goals/.test(v) ? "Go to goal" : /Letter/.test(v) ? "Go to letter request" : "Go to record";
         return '<a class="link" href="' + VS.esc(v) + '">' + VS.icon("arrow-right") + " " + label + "</a>";
       } }
   ],
   editActions: [
-    { label: "Mark as unread", icon: "mail", when: function (r) { return r.status === "Read"; }, set: { status: "Unread" }, toast: "Marked as unread." },
+    { label: "Mark as unread", icon: "mail", when: function (r) { return r.status === "Read"; },
+      set: function (r) { r.status = "Unread"; changed = true; if (location.hash) location.hash = ""; },   /* back to the list, so it stays unread */
+      toast: "Marked as unread." },
     { label: "Mark as done", icon: "check", tone: "success", when: function (r) { return r.status !== "Done"; }, set: { status: "Done" }, toast: "Marked as done." },
     { label: "Move back", icon: "rotate-ccw", when: function (r) { return r.status === "Done"; }, set: { status: "Read" }, toast: "Moved back to the inbox." }
   ],
@@ -89,6 +92,8 @@ VS.list({
 markOpened();
 if (changed) window.dispatchEvent(new HashChangeEvent("hashchange"));
 lockButtons(["new"], "Inbox items are created by the system.");
+/* Nothing in an inbox item can be edited: the Edit panel only offers the status actions */
+lockSave("Nothing to save: use the buttons on the left to change the status.");
 </script>
 </body>
 </html>

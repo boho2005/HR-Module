@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Letter Requests · HR · Valleysoft</title>
+  <link rel="icon" href="assets/favicon.ico">
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+<script src="js/icons.js"></script>
+<script src="js/vs.js"></script>
+<script src="site.js"></script>
+<script>
+/* HR: letters employees asked for. Print letter fills the template, marks the request Printed and adds the letter to Documents. */
+DATA.letterRequests.forEach(function (l) { if (!l.created) l.created = stamp(l.requested); });
+VS.list({
+  group: "People", title: "Letter Requests", singular: "Letter request", name: "ref",
+  desc: "Letters employees asked for. Open one and choose Edit to print it.",
+  formDesc: "Print the letter. It is added to the employee's documents.",
+  note: "Employees request letters from their portal, or ask HR in person (then add the letter in <a class=\"link\" href=\"Documents.html\">Documents</a>). Only document types with a print template can be requested.",
+  columns: ["ref", "employee", "type", "requested", "status"],
+  sub: "purpose",
+  sort: { name: "requested", dir: -1 },
+  filters: ["employee", "type", "status", "requested"],
+  tabs: [
+    { label: "To print", danger: true, where: function (r) { return r.status === "Requested"; } },
+    { label: "Printed", where: function (r) { return r.status === "Printed"; } },
+    { label: "Withdrawn", where: function (r) { return r.status === "Withdrawn"; } },
+    { label: "All", where: function () { return true; } }
+  ],
+  fields: [
+    { name: "ref", label: "Reference", form: false },
+    { name: "employee", label: "Employee", readonly: true, link: function (v) { return "Employees.html#view/" + VS.slug(v); } },
+    { name: "type", label: "Letter", readonly: true, link: function (v) { return "DocTypes.html#view/" + VS.slug(v); } },
+    { name: "purpose", label: "Purpose", full: true, readonly: true },
+    { name: "requested", label: "Requested on", type: "date", form: false },
+    { name: "status", label: "Status", type: "status", form: false, options: LETTER_STATUSES, tones: LETTER_TONES },
+    { name: "printed", label: "Printed on", type: "date", form: false, when: function (r) { return !!r.printed; } },
+    { name: "withdrawn", label: "Withdrawn on", type: "date", form: false, when: function (r) { return !!r.withdrawn; } }
+  ],
+  editActions: [
+    { label: "Print letter", icon: "download", tone: "success", when: function (r) { return r.status === "Requested"; },
+      set: function (r) {
+        printLetter(r);
+        r.status = "Printed"; r.printed = TODAY;
+        DATA.documents.push({ employee: r.employee, type: r.type, desc: r.purpose, file: "", uploaded: "", title: r.type + " – " + r.employee, mandatory: false, created: stamp(TODAY, "12:00") });
+      }, toast: "Letter printed and added to the employee's documents." },
+    { label: "Print again", icon: "download", when: function (r) { return r.status === "Printed"; }, set: function (r) { printLetter(r); }, toast: "Letter opened for printing." }
+  ],
+  records: live(DATA.letterRequests)
+});
+lockButtons(["new", "delete"], "Employees request letters; HR adds other letters in Documents.");
+lockSave("Nothing to change: the request is the employee's. Use Print letter on the left.");
+/* Edit only while there is something to do: Print letter, or Print again */
+editWhen(DATA.letterRequests, function (r) {
+  return r.status === "Withdrawn" ? "Withdrawn by the employee" + (r.withdrawn ? " on " + VS.fmtDate(r.withdrawn) : "") + "." : "";
+});
+</script>
+</body>
+</html>

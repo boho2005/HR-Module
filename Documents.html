@@ -17,27 +17,6 @@
 function activeTypes() { return DATA.docTypes.filter(function (t) { return t.active !== false; }).map(function (t) { return t.name; }); }
 function hasTemplate(r) { return !!(DATA.docType(r.type).template || "").trim(); }
 
-/* Fills the document type's print template with the employee's details and opens it for printing */
-function printLetter(r) {
-  var e = DATA.employee(r.employee), long = { day: "numeric", month: "long", year: "numeric" };
-  function d(iso) { return new Date(iso).toLocaleDateString("en-GB", long); }
-  var values = { "Employee Name": e.name, "Employee ID": e.empId, "Job Title": e.role, "Department": e.department, "Join Date": d(e.contractStart),
-    "Employment Type": (e.type || "").toLowerCase(), "Manager": e.manager, "Today": d(TODAY) };
-  var body = DATA.docType(r.type).template.trim().split(/\n\s*\n/).map(function (p) {
-    return "<p>" + VS.esc(p).replace(/\{\{\s*([^}]+?)\s*\}\}/g, function (m, f) { return f in values ? "<b>" + VS.esc(values[f]) + "</b>" : m; }) + "</p>";
-  }).join("");
-  var w = window.open("", "_blank");
-  if (!w) { VS.toast("Allow pop-ups to print the letter."); return; }
-  w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>' + VS.esc(r.title) + "</title><style>" +
-    "@page{size:A4;margin:22mm 20mm}body{font-family:Georgia,serif;color:#1a1a1a;max-width:720px;margin:0 auto;padding:28px}" +
-    "header{border-bottom:3px solid #2ec5e6;padding-bottom:12px;margin-bottom:26px;font:800 23px Arial,sans-serif;color:#0d2740}" +
-    "h1{font-size:16px;text-transform:uppercase;text-align:center;text-decoration:underline;margin:0 0 24px}p{font-size:14px;line-height:1.9;text-align:justify}" +
-    ".meta{font:12px Arial,sans-serif;color:#475467;margin-bottom:22px}.sign{margin-top:52px;font:14px Arial,sans-serif}</style></head><body>" +
-    "<header>Valleysoft</header><div class=\"meta\">Date: " + VS.esc(values.Today) + "</div><h1>" + VS.esc(r.type) + "</h1>" + body +
-    '<div class="sign">Hany Ibrahim<br>HR Manager</div><script>window.onload=function(){window.print()}<\/script></body></html>');
-  w.document.close();
-}
-
 VS.list({
   group: "People", title: "Documents", singular: "Document", name: "title",
   desc: "Employee documents on file, and letters HR prints for them.",
@@ -59,7 +38,7 @@ VS.list({
     { name: "type", label: "Document type", type: "lookup", options: activeTypes, required: true, help: "Set up in Settings › Document Types.", link: function (v) { return "DocTypes.html#view/" + VS.slug(v); } },
     { name: "desc", label: "Description", full: true, placeholder: "Optional, e.g. Faculty of Engineering, 2019" },
     { name: "file", label: "File", full: true, help: "Upload a scan or PDF. Clear it to keep the document without a file.",
-      show: function (v) { return v ? '<span class="person">' + VS.icon("file-text") + VS.esc(v) + "</span>" : VS.badge("No file", "neutral"); } },
+      show: function (v, r) { return v ? fileLink(v, r.title) : VS.badge("No file", "neutral"); } },
     { name: "uploaded", label: "Uploaded on", type: "date", form: false },
     { name: "mandatory", label: "Mandatory", type: "check", form: false, help: "Comes from the document type." }
   ],
@@ -72,7 +51,7 @@ VS.list({
   editActions: [
     { label: "Print letter", icon: "download", when: hasTemplate, set: function (r) { printLetter(r); }, toast: "Letter opened for printing." }
   ],
-  records: DATA.documents.map(function (d) { return Object.assign({ created: stamp(d.uploaded || TODAY) }, d); })
+  records: (DATA.documents.forEach(function (d) { if (!d.created) d.created = stamp(d.uploaded || TODAY); }), live(DATA.documents))
 });
 fileField("file");
 </script>

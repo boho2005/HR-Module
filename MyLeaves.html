@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My Leaves · HR · Valleysoft</title>
+  <link rel="icon" href="assets/favicon.ico">
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+<script src="js/icons.js"></script>
+<script src="js/vs.js"></script>
+<script src="site.js"></script>
+<script>
+/* Employee: own leave requests. New request > Pending; Withdraw while pending; ask to cancel an approved leave before it starts. */
+var mine = DATA.leaves.filter(function (l) { return l.employee === ME; });
+mine.forEach(function (l) { if (!l.created) l.created = stamp(l.requested); });
+function balanceText() {
+  return ["Regular", "Casual"].map(function (t) { var left = DATA.left(ME, t); return "<strong>" + left + "</strong> of " + DATA.entitlement[t] + " " + t.toLowerCase() + " days left"; }).join(" · ");
+}
+/* A request is locked once sent: the Edit panel shows it read-only (locked text copies, as the kit cannot lock a
+   dropdown or a date) with Withdraw / Request cancellation. A withdrawn request can be changed and resubmitted.
+   Edit is enabled only when there is something to do (why() below). */
+var EDITING = null;   /* the request open in Edit, so the overlap check ignores it */
+var editable = function (r, isNew) { EDITING = isNew ? null : r; return isNew || r.status === "Withdrawn"; };
+var locked = function (r, isNew) { return !isNew && r.status !== "Withdrawn"; };
+function why(r) {
+  if (r.status === "Pending" || r.status === "Withdrawn") return "";
+  if (r.status === "Approved") return r.from > TODAY ? "" : r.to < TODAY ? "Approved. This leave is over." : "Approved, and the leave has already started.";
+  if (r.status === "Cancellation requested") return "Waiting for your manager to decide on the cancellation.";
+  if (r.status === "Declined") return "Declined" + (r.note ? ": " + r.note : ".") + " Send a new request if you still need the leave.";
+  return "Cancelled.";
+}
+function lockedCopies(l) { l._type = l.type; l._dates = leaveDatesText(l); l._days = l.days + " day" + (l.days === 1 ? "" : "s"); l._reason = l.reason || ""; }
+mine.forEach(lockedCopies);
+VS.list({
+  group: "My Leaves & Goals", title: "My Leaves", singular: "Leave request", name: "ref", newLabel: "New leave request",
+  desc: "Your leave requests and your manager's decisions.",
+  formDesc: "Your request goes to " + (DATA.approverOf(ME) || "no one: it is approved automatically") + ". Once sent it cannot be changed; withdraw it first, then change it and resubmit it.",
+  note: "2026 balance: " + balanceText() + ". Requests go to your manager, " + (DATA.approverOf(ME) || "—") + ". A request cannot be changed once sent: withdraw it while it is pending, change it and resubmit it. To cancel an approved leave, ask your manager from Edit.",
+  columns: ["ref", "type", "from", "days", "status"],
+  sub: "reason", tile: "type",
+  sort: { name: "from", dir: -1 },
+  filters: ["type", "status", "from"],
+  tabs: [
+    { label: "Open", where: function (r) { return r.status === "Pending" || r.status === "Cancellation requested"; } },
+    { label: "Approved", where: function (r) { return r.status === "Approved"; } },
+    { label: "Closed", where: function (r) { return ["Declined", "Withdrawn", "Cancelled"].indexOf(r.status) !== -1; } },
+    { label: "All", where: function () { return true; } }
+  ],
+  fields: [
+    { section: "Request" },
+    { name: "ref", label: "Reference", form: false },
+    { name: "type", label: "Leave type", type: "select", options: DATA.leaveTypes, icons: LEAVE_ICONS, required: true, formWhen: editable,
+      help: "Regular and Casual use your balance. Sick and Unpaid have none." },
+    { name: "from", label: "From", type: "date", required: true, formWhen: editable },
+    { name: "to", label: "To", type: "date", required: true, formWhen: editable,
+      validate: function (v, all) {
+        if (!v || !all.from) return "";
+        if (v < all.from) return "Must not be before the first day.";
+        if (!DATA.workingDays(all.from, v)) return "These dates have no working days.";
+        var o = DATA.overlapping(ME, all.from, v, EDITING);
+        return o ? "You already have " + o.ref + " (" + o.status.toLowerCase() + ") on some of these days." : "";
+      } },
+    { name: "days", label: "Working days", type: "number", form: false, show: function (v) { return v + " day" + (v === 1 ? "" : "s"); } },
+    { name: "_type", label: "Leave type", readonly: true, view: false, formWhen: locked },
+    { name: "_dates", label: "Dates", readonly: true, view: false, formWhen: locked },
+    { name: "_days", label: "Working days", readonly: true, view: false, formWhen: locked },
+    { name: "_reason", label: "Reason", type: "textarea", full: true, readonly: true, view: false, formWhen: locked },
+    { name: "reason", label: "Reason", type: "textarea", full: true, formWhen: editable, placeholder: "Optional" },
+    { name: "requested", label: "Requested on", type: "date", form: false }
+  ].concat(LEAVE_RESULT_FIELDS),
+  beforeSave: function (r, isNew) {
+    if (!isNew && r.status !== "Withdrawn") return;   /* sent requests are not changed */
+    r.employee = ME;
+    r.days = DATA.workingDays(r.from, r.to);
+    r.overBalance = DATA.overBy(ME, r.type, r.days, r.from);
+    lockedCopies(r);
+    if (!isNew) return;   /* a withdrawn request: changes saved; Resubmit sends it again */
+    r.ref = nextRef(DATA.leaves, "LR-"); r.requested = TODAY; r.status = "Pending";
+    if (!DATA.approverOf(ME)) { r.status = "Approved"; r.decided = TODAY; r.decidedBy = "Automatic (no manager)"; }
+    DATA.leaves.push(r);
+  },
+  editActions: [
+    { label: "Withdraw", icon: "rotate-ccw", tone: "danger", when: function (r) { return r.status === "Pending"; },
+      title: "Withdraw this request?", message: "Your manager will no longer see it.", submit: "Withdraw",
+      set: function (r) { r.status = "Withdrawn"; r.decided = TODAY; r.decidedBy = ME; }, toast: "Request withdrawn." },
+    { label: "Resubmit", icon: "check", tone: "success", when: function (r) { return r.status === "Withdrawn"; },
+      set: function (r) {
+        r.status = "Pending"; r.requested = TODAY; r.decided = ""; r.decidedBy = ""; r.note = "";
+        if (!DATA.approverOf(ME)) { r.status = "Approved"; r.decided = TODAY; r.decidedBy = "Automatic (no manager)"; }
+      }, toast: "Request sent to your manager again." },
+    { label: "Request cancellation", icon: "x", when: function (r) { return r.status === "Approved" && r.from > TODAY; },
+      title: "Ask to cancel this leave", message: "Your manager approves or declines the cancellation. If approved, the days go back to your balance.",
+      fields: [{ name: "cancelReason", label: "Reason", type: "textarea", required: true, full: true }], submit: "Send",
+      set: function (r, v) { r.status = "Cancellation requested"; r.cancelReason = v.cancelReason; }, toast: "Cancellation sent to your manager." }
+  ],
+  records: live(mine)
+});
+leaveFormHint(ME);
+lockButtons(["delete"], "Leave requests are kept: withdraw a pending one, or ask to cancel an approved one.");
+lockSave("A sent request cannot be changed. Withdraw it, change it and resubmit it.");
+editWhen(mine, why);
+</script>
+</body>
+</html>

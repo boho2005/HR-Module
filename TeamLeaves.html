@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Team Leaves · HR · Valleysoft</title>
+  <link rel="icon" href="assets/favicon.ico">
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+<script src="js/icons.js"></script>
+<script src="js/vs.js"></script>
+<script src="site.js"></script>
+<script>
+/* Manager: leave requests of direct reports. Approve / Decline a pending request; approve or decline a cancellation. */
+var team = DATA.leaves.filter(function (l) { return DATA.approverOf(l.employee) === ME; });
+team.forEach(function (l) { if (!l.created) l.created = stamp(l.requested); });
+var away = DATA.awayUntil(ME);
+var decide = function (r) { r.decided = TODAY; r.decidedBy = ME; };
+VS.list({
+  group: "My Team", title: "Team Leaves", singular: "Leave request", name: "ref",
+  desc: "Leave requests from your team. Open one and choose Edit to decide.",
+  formDesc: "Approve or decline the request. The employee sees your decision in their inbox.",
+  note: (away ? "<strong>You are on leave until " + VS.fmtDate(away) + ".</strong> Your team's requests wait for your return; they are not passed to your manager. " : "") +
+    "A request marked <strong>over balance</strong> needs more days than the employee has left. If you approve it, choose whether the extra days are taken from next year or unpaid.",
+  columns: ["ref", "employee", "type", "from", "days", "status"],
+  sub: "reason", tile: "type",
+  sort: { name: "from", dir: -1 },
+  filters: ["employee", "type", "status", "from"],
+  tabs: [
+    { label: "To decide", danger: true, where: function (r) { return r.status === "Pending" || r.status === "Cancellation requested"; } },
+    { label: "Approved", where: function (r) { return r.status === "Approved"; } },
+    { label: "All", where: function () { return true; } }
+  ],
+  fields: [
+    { section: "Request" },
+    { name: "ref", label: "Reference", form: false },
+    { name: "employee", label: "Employee", readonly: true, link: function (v) { return "MyTeam.html#view/" + VS.slug(v); } },
+    { name: "type", label: "Leave type", readonly: true, icons: LEAVE_ICONS },
+    { name: "from", label: "From", type: "date", readonly: true },
+    { name: "to", label: "To", type: "date", readonly: true },
+    { name: "days", label: "Working days", type: "number", form: false, show: function (v) { return v + " day" + (v == 1 ? "" : "s"); } },
+    { name: "balance", label: "Balance before this request", form: false, when: function (r) { return !!DATA.entitlement[r.type]; },
+      show: function (v, r) {
+        var y = yearOf(r.from), left = DATA.left(r.employee, r.type, y) + (isTakenStatus(r.status) ? r.days - (r.extra === "Unpaid" ? r.overBalance || 0 : 0) : 0);
+        return left + " " + r.type.toLowerCase() + " days left in " + y;
+      } },
+    { name: "reason", label: "Reason", type: "textarea", full: true, readonly: true },
+    { name: "requested", label: "Requested on", type: "date", form: false }
+  ].concat(LEAVE_RESULT_FIELDS),
+  editActions: [
+    { label: "Approve", icon: "check", tone: "success", when: function (r) { return r.status === "Pending" && !(Number(r.overBalance) > 0); },
+      set: function (r) { r.status = "Approved"; decide(r); }, toast: "Leave approved." },
+    { label: "Approve", icon: "check", tone: "success", when: function (r) { return r.status === "Pending" && Number(r.overBalance) > 0; },
+      title: "Approve a request over balance", message: "This request needs more days than the employee has left. Choose what happens to the extra days.",
+      fields: [{ name: "extra", label: "The extra days are", type: "choice", options: ["Taken from next year", "Unpaid"], required: true, full: true }], submit: "Approve",
+      set: function (r, v) { r.status = "Approved"; r.extra = v.extra; decide(r); }, toast: "Leave approved." },
+    { label: "Decline", icon: "x", tone: "danger", when: function (r) { return r.status === "Pending"; },
+      title: "Decline the request", message: "The employee sees your reason.", submit: "Decline",
+      fields: [{ name: "note", label: "Reason", type: "textarea", required: true, full: true }],
+      set: function (r, v) { r.status = "Declined"; r.note = v.note; decide(r); }, toast: "Leave declined." },
+    { label: "Approve cancellation", icon: "check", tone: "success", when: function (r) { return r.status === "Cancellation requested"; },
+      set: function (r) { r.status = "Cancelled"; decide(r); }, toast: "Leave cancelled. The days are back in the balance." },
+    { label: "Decline cancellation", icon: "x", tone: "danger", when: function (r) { return r.status === "Cancellation requested"; },
+      title: "Keep the leave", message: "The leave stays approved. The employee sees your reason.", submit: "Decline cancellation",
+      fields: [{ name: "note", label: "Reason", type: "textarea", required: true, full: true }],
+      set: function (r, v) { r.status = "Approved"; r.note = v.note; r.cancelReason = r.cancelReason + " (declined)"; decide(r); }, toast: "Cancellation declined." }
+  ],
+  records: live(team)
+});
+lockButtons(["new", "delete"], "Employees send their own leave requests; requests are not deleted.");
+lockSave("The request is the employee's and cannot be changed. Use Approve or Decline on the left.");
+/* Edit only while there is something to decide: a pending request, or a request to cancel an approved leave */
+editWhen(team, function (r) {
+  var first = r.employee.split(" ")[0], on = r.decided ? " on " + VS.fmtDate(r.decided) : "";
+  if (r.status === "Pending" || r.status === "Cancellation requested") return "";
+  if (r.status === "Approved") return "Approved" + on + "." + (r.from > TODAY ? " If " + first + " asks to cancel it, you decide here." : "");
+  if (r.status === "Declined") return "Declined" + on + ".";
+  if (r.status === "Withdrawn") return "Withdrawn by " + first + ".";
+  return "Cancelled" + on + ".";
+});
+</script>
+</body>
+</html>

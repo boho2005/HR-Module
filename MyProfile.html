@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My Profile · HR · Valleysoft</title>
+  <link rel="icon" href="assets/favicon.ico">
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+<script src="js/icons.js"></script>
+<script src="js/vs.js"></script>
+<script src="site.js"></script>
+<script>
+/* Employee: own record, read-only. Basic data comes from SharePoint; the rest is kept by HR. */
+var e = DATA.employee(ME), ui = VS.ui;
+function grid(items) {
+  return '<dl class="detail-grid" style="margin-top:0">' + items.map(function (it) {
+    return '<div class="detail' + (it[2] ? " detail--full" : "") + '"><dt>' + VS.esc(it[0]) + "</dt><dd>" + (it[1] || "—") + "</dd></div>";
+  }).join("") + "</dl>";
+}
+var d = function (iso) { return iso ? VS.fmtDate(iso) : "—"; }, t = function (v) { return VS.esc(v || ""); };
+VS.page({
+  title: "My Profile", desc: "Your details. Basic data comes from SharePoint; ask HR to correct anything else.",
+  body: function () {
+    return ui.row([
+      ui.card({ title: "Basic information", subtitle: "From SharePoint", body: grid([["Full name", t(e.name)], ["Employee ID", t(e.empId)], ["Telephone", t(e.phone)], ["Email", t(e.email)]]) }),
+      ui.card({ title: "Organization", subtitle: "From the Organization Chart", body: grid([["Role", t(e.role)], ["Department", t(e.department)], ["Manager", e.manager ? VS.person(e.manager) : "—"]]) })
+    ]) + ui.row([
+      ui.card({ title: "Employment", subtitle: "Kept by HR", body: grid([["Employment type", t(e.type)], ["Status", VS.badge(e.status, e.status === "Working" ? "success" : e.status === "Suspended" ? "warning" : "danger")],
+        ["Contract start date", d(e.contractStart)], ["Contract end date", e.contractEnd ? d(e.contractEnd) : "Open-ended"], ["Probation end date", d(e.probationEnd)]]) }),
+      ui.card({ title: "Qualifications", subtitle: "Kept by HR", body: grid([["Skills", t(e.skills), true], ["Training", t(e.training), true], ["Certificates", t(e.certificates), true]]) })
+    ]);
+  }
+});
+</script>
+</body>
+</html>

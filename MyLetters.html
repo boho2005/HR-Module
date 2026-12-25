@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My Letter Requests · HR · Valleysoft</title>
+  <link rel="icon" href="assets/favicon.ico">
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+<script src="js/icons.js"></script>
+<script src="js/vs.js"></script>
+<script src="site.js"></script>
+<script>
+/* Employee: ask HR for a letter (types with a print template). HR prints it; the status becomes Printed. */
+var mine = DATA.letterRequests.filter(function (l) { return l.employee === ME; });
+mine.forEach(function (l) { if (!l.created) l.created = stamp(l.requested); });
+/* A request is locked once sent; the Edit panel shows it read-only, with Withdraw while HR has not printed it */
+var editable = function (r, isNew) { return isNew; }, locked = function (r, isNew) { return !isNew; };
+mine.forEach(function (l) { l._type = l.type; l._purpose = l.purpose; });
+VS.list({
+  group: "My File", title: "My Letter Requests", singular: "Letter request", name: "ref", newLabel: "Request a letter",
+  desc: "Letters you asked HR for. HR prints them; collect them from HR.",
+  formDesc: "Choose the letter and say what it is for. HR prints it and lets you know. Once sent it cannot be changed; withdraw it and send a new one instead.",
+  note: "A request cannot be changed once sent: withdraw it before HR prints it and send a new one. You can also ask HR in person. Printed letters are kept in <a class=\"link\" href=\"MyDocuments.html\">My Documents</a>.",
+  columns: ["ref", "type", "purpose", "requested", "status"],
+  sort: { name: "requested", dir: -1 },
+  filters: ["type", "status"],
+  tabs: [
+    { label: "Requested", where: function (r) { return r.status === "Requested"; } },
+    { label: "All", where: function () { return true; } }
+  ],
+  fields: [
+    { name: "ref", label: "Reference", form: false },
+    { name: "type", label: "Letter", type: "select", required: true, options: function () { return DATA.letterTypes(); }, formWhen: editable },
+    { name: "purpose", label: "Purpose", required: true, full: true, placeholder: "e.g. For the embassy", formWhen: editable },
+    { name: "_type", label: "Letter", readonly: true, view: false, formWhen: locked },
+    { name: "_purpose", label: "Purpose", readonly: true, full: true, view: false, formWhen: locked },
+    { name: "requested", label: "Requested on", type: "date", form: false },
+    { name: "status", label: "Status", type: "status", form: false, options: LETTER_STATUSES, tones: LETTER_TONES },
+    { name: "printed", label: "Printed on", type: "date", form: false, when: function (r) { return !!r.printed; } },
+    { name: "withdrawn", label: "Withdrawn on", type: "date", form: false, when: function (r) { return !!r.withdrawn; } }
+  ],
+  beforeSave: function (r, isNew) {
+    if (!isNew) return;
+    r.ref = nextRef(DATA.letterRequests, "LTR-"); r.employee = ME; r.requested = TODAY; r.status = "Requested"; r._type = r.type; r._purpose = r.purpose;
+    DATA.letterRequests.push(r);
+  },
+  editActions: [
+    { label: "Withdraw", icon: "rotate-ccw", tone: "danger", when: function (r) { return r.status === "Requested"; },
+      title: "Withdraw this request?", message: "HR will no longer see it.", submit: "Withdraw",
+      set: function (r) { r.status = "Withdrawn"; r.withdrawn = TODAY; }, toast: "Request withdrawn." }
+  ],
+  records: live(mine)
+});
+lockButtons(["delete"], "Requests are kept for the record.");
+lockSave("A sent request cannot be changed. Withdraw it and send a new one.");
+/* Edit only while there is something to do: Withdraw a request HR has not printed yet */
+editWhen(mine, function (r) {
+  if (r.status === "Requested") return "";
+  if (r.status === "Printed") return "Printed by HR on " + VS.fmtDate(r.printed) + ".";
+  return "Withdrawn. Request a new letter if you still need it.";
+});
+</script>
+</body>
+</html>

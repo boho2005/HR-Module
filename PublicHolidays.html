@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Public Holidays · HR · Valleysoft</title>
+  <link rel="icon" href="assets/favicon.ico">
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+<script src="js/icons.js"></script>
+<script src="js/vs.js"></script>
+<script src="site.js"></script>
+<script>
+/* HR settings: public holidays, one row per holiday, from one date to another. Every date in the range is left out
+   when leave days are counted. Days = working days in the range (Fridays and Saturdays are never counted anyway). */
+var years = []; DATA.holidays.forEach(function (h) { var y = h.from.slice(0, 4); if (years.indexOf(y) === -1) years.push(y); });
+DATA.holidays.forEach(function (h) { if (!h.created) h.created = "02/01/2026, 09:00"; });
+VS.list({
+  group: "Settings", title: "Public Holidays", singular: "Public holiday", name: "name",
+  desc: "Days off for everyone. Leave requests do not count them.",
+  formDesc: "For a holiday of one day, leave To empty.",
+  note: "Enter each holiday once, from its first to its last day, as the government announces it (a replacement day included). Holidays on the lunar calendar (the Eids, Islamic New Year, the Prophet's Birthday) move every year: confirm their dates when they are announced. Fridays and Saturdays are never counted, so they need no entry.",
+  columns: ["name", "from", "to", "days"],
+  sort: { name: "from", dir: 1 },
+  filters: ["from"],
+  tabs: years.map(function (y) { return { label: y, where: function (r) { return r.from.slice(0, 4) === y; } }; }).concat([{ label: "All", where: function () { return true; } }]),
+  fields: [
+    { name: "name", label: "Holiday", required: true, full: true, placeholder: "e.g. Eid al-Fitr" },
+    { name: "from", label: "From", type: "date", required: true },
+    { name: "to", label: "To", type: "date", help: "Last day. Leave empty for one day.",
+      validate: function (v, all) { return v && all.from && v < all.from ? "Must not be before the first day." : ""; } },
+    { name: "days", label: "Working days", type: "number", form: false, show: function (v, r) { var n = DATA.weekdays(r.from, r.to); return n + " day" + (n === 1 ? "" : "s"); } }
+  ],
+  beforeSave: function (r) { if (r.to === r.from) r.to = ""; r.days = DATA.weekdays(r.from, r.to); },
+  records: (DATA.holidays.forEach(function (h) { h.days = DATA.weekdays(h.from, h.to); }), live(DATA.holidays))
+});
+</script>
+</body>
+</html>

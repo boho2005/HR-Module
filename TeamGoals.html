@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Team Goals · HR · Valleysoft</title>
+  <link rel="icon" href="assets/favicon.ico">
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+<script src="js/icons.js"></script>
+<script src="js/vs.js"></script>
+<script src="site.js"></script>
+<script>
+/* Manager: goals of direct reports. Approve or return submitted goals; rate self-rated goals; add a goal (approved straight away). */
+var teamNames = DATA.team(ME).map(function (e) { return e.name; });
+/* Drafts stay private to the employee: the manager sees a goal once it is submitted (a returned goal is a draft again) */
+var team = DATA.goals.filter(function (g) { return teamNames.indexOf(g.employee) !== -1 && g.status !== "Draft"; });
+team.forEach(function (g) { if (!g.created) g.created = stamp(g.added); });
+var open = DATA.openQuarters();
+VS.list({
+  group: "My Team", title: "Team Goals", singular: "Goal", name: "goal", newLabel: "Add goal for a team member",
+  desc: "Goals your team submitted. Open one and choose Edit to approve, return or rate it. Drafts stay with the employee until they submit them.",
+  formDesc: "A goal you add is approved straight away.",
+  note: "Approve or return goals until the quarter's deadline (" + DATA.quarters.map(function (q) { return q + ": " + VS.fmtDate(DATA.period(q).addBy); }).slice(-2).join(", ") +
+    "). After the quarter, each employee rates their goals first; then you give the <strong>final rating</strong>.",
+  columns: ["goal", "employee", "quarter", "status", "selfResult", "result"],
+  sub: "desc",
+  sort: { name: "added", dir: -1 },
+  filters: ["employee", "quarter", "status"],
+  tabs: [
+    { label: "To approve", danger: true, where: function (r) { return r.status === "Submitted"; } },
+    { label: "To rate", danger: true, where: function (r) { return r.status === "Self-rated"; } },
+    { label: "All", where: function () { return true; } }
+  ],
+  fields: [
+    { name: "goal", label: "Goal", full: true, required: true, formWhen: function (r, isNew) { return isNew; } },
+    { name: "employee", label: "Employee", readonly: true, formWhen: function (r, isNew) { return !isNew; }, link: function (v) { return "MyTeam.html#view/" + VS.slug(v); } },
+    { name: "pickEmployee", label: "Team member", type: "select", options: teamNames, required: true, view: false, formWhen: function (r, isNew) { return isNew; } },
+    { name: "quarter", label: "Quarter", readonly: true, formWhen: function (r, isNew) { return !isNew; } },
+    { name: "pickQuarter", label: "Quarter", type: "select", options: function () { return DATA.openQuarters(); }, required: true, view: false, formWhen: function (r, isNew) { return isNew; },
+      help: "Only quarters still open for new goals." },
+    { name: "desc", label: "How it will be measured", type: "textarea", full: true, formWhen: function (r, isNew) { return isNew; } },
+    { name: "added", label: "Added on", type: "date", form: false }
+  ].concat(GOAL_RESULT_FIELDS),
+  beforeSave: function (r, isNew) {
+    if (!isNew) return;
+    r.employee = r.pickEmployee; r.quarter = r.pickQuarter; delete r.pickEmployee; delete r.pickQuarter;
+    r.added = TODAY; r.addedBy = ME; r.status = "Approved"; r.approved = TODAY;
+    DATA.goals.push(r);
+  },
+  editActions: [
+    { label: "Approve", icon: "check", tone: "success", when: function (r) { return r.status === "Submitted" && DATA.canAddGoals(r.quarter); },
+      set: function (r) { r.status = "Approved"; r.approved = TODAY; r.returnNote = ""; }, toast: "Goal approved." },
+    { label: "Return", icon: "rotate-ccw", tone: "danger", when: function (r) { return r.status === "Submitted" && DATA.canAddGoals(r.quarter); },
+      title: "Return the goal", message: "It goes back to the employee as a draft, with your comment.", submit: "Return",
+      fields: [{ name: "returnNote", label: "Comment", type: "textarea", required: true, full: true }],
+      set: function (r, v) { r.status = "Draft"; r.returnNote = v.returnNote; }, toast: "Goal returned to the employee." },
+    { label: "Rate", icon: "star", tone: "success", when: function (r) { return r.status === "Self-rated" && DATA.canRate(r.quarter); },
+      title: "Final rating", message: "Your rating is final. The employee's own rating stays visible next to it.",
+      fields: [{ name: "result", label: "Your rating", type: "number", suffix: "%", min: 0, max: 100, required: true, validate: pct100 }],
+      record: function (r) { return { result: r.selfResult }; }, submit: "Save rating",
+      set: function (r, v) { r.status = "Rated"; r.result = Number(v.result); r.rated = TODAY; }, toast: "Goal rated." }
+  ],
+  records: live(team)
+});
+if (!open.length) lockButtons(["new"], "No quarter is open for new goals.");
+lockButtons(["delete"], "Goals are kept for the record.");
+lockSave("The goal is the employee's. Use Approve, Return or Rate on the left.");
+/* Edit is enabled only when there is something to decide */
+editWhen(team, function (r) {
+  var p = DATA.period(r.quarter);
+  if (r.status === "Submitted") return DATA.canAddGoals(r.quarter) ? "" : "The deadline for approving " + r.quarter + " goals has passed.";
+  if (r.status === "Self-rated") return DATA.canRate(r.quarter) ? "" : "The rating period is closed.";
+  if (r.status === "Draft") return "Returned to " + r.employee.split(" ")[0] + " with your comment.";   /* only right after Return; drafts are not listed */
+  if (r.status === "Approved") return "Approved. " + r.employee.split(" ")[0] + " rates it first" + (TODAY < p.rateFrom ? ", from " + VS.fmtDate(p.rateFrom) : "") + ".";
+  return "Rated: this goal is closed.";
+});
+</script>
+</body>
+</html>

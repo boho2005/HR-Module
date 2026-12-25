@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My Documents · HR · Valleysoft</title>
+  <link rel="icon" href="assets/favicon.ico">
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+<script src="js/icons.js"></script>
+<script src="js/vs.js"></script>
+<script src="site.js"></script>
+<script>
+/* Employee: own documents, read-only. Only HR uploads documents and prints letters. */
+var mine = DATA.documents.filter(function (d) { return d.employee === ME; });
+mine.forEach(function (d) { if (!d.created) d.created = stamp(d.uploaded || TODAY); });
+var missing = DATA.missingDocs()[ME] || [];
+VS.list({
+  group: "My File", title: "My Documents", singular: "Document", name: "title",
+  desc: "The documents HR keeps in your file. Click a file to open it.",
+  note: (missing.length ? "<strong>HR still needs: " + VS.esc(missing.join(", ")) + ".</strong> Please bring " + (missing.length > 1 ? "them" : "it") + " to HR. " : "") +
+    "Only HR uploads documents and prints letters. To ask for a letter, use <a class=\"link\" href=\"MyLetters.html\">My Letter Requests</a>.",
+  columns: ["title", "file", "uploaded", "mandatory"],
+  sort: { name: "title", dir: 1 },
+  filters: ["type", "mandatory"],
+  tabs: [
+    { label: "All", where: function () { return true; } },
+    { label: "Missing", danger: true, where: function (r) { return r.mandatory && !r.file; } }
+  ],
+  fields: [
+    { name: "title", label: "Document" },
+    { name: "type", label: "Document type" },
+    { name: "desc", label: "Description", full: true, when: function (r) { return !!r.desc; } },
+    { name: "file", label: "File", show: function (v, r) {
+        return v ? fileLink(v, r.title) : r.mandatory ? VS.badge("Missing: please bring it to HR", "danger") : VS.badge("No file", "neutral");
+      } },
+    { name: "uploaded", label: "Uploaded on", type: "date" },
+    { name: "mandatory", label: "Mandatory", type: "check" }
+  ],
+  records: mine
+});
+lockButtons(["new", "edit", "delete"], "Only HR adds and changes documents.");
+</script>
+</body>
+</html>

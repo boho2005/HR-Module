@@ -85,7 +85,7 @@ VS.list({
       set: function (r) { r.status = "Working"; r.suspendedFrom = ""; r.suspendReason = ""; r.resignedOn = ""; r.lastDay = ""; },
       toast: "Employee reinstated." }
   ],
-  records: DATA.employees.map(function (e) { return Object.assign({ created: stamp(e.contractStart) }, e); })
+  records: (DATA.employees.forEach(function (e) { if (!e.created) e.created = stamp(e.contractStart); }), live(DATA.employees))
 });
 lockButtons(["new", "delete"], "Employees come from SharePoint: they cannot be added or deleted here.");
 
@@ -93,17 +93,16 @@ lockButtons(["new", "delete"], "Employees come from SharePoint: they cannot be a
 viewTabs({ icon: "user", tabs: function (name) {
   var docs = DATA.documents.filter(function (d) { return d.employee === name; });
   var leaves = DATA.leaves.filter(function (l) { return l.employee === name; }).sort(function (a, b) { return a.from < b.from ? 1 : -1; });
-  var goals = DATA.goals.filter(function (g) { return g.employee === name; }).sort(function (a, b) { return a.quarter.slice(-4) + a.quarter < b.quarter.slice(-4) + b.quarter ? 1 : -1; });
-  var leaveTones = { Pending: "warning", Approved: "success", Declined: "danger", "Out of Balance": "danger" };
+  var goals = DATA.goals.filter(function (g) { return g.employee === name && g.status !== "Draft"; }).sort(function (a, b) { return a.quarter.slice(-4) + a.quarter < b.quarter.slice(-4) + b.quarter ? 1 : -1; });
   return [
     { label: "Documents", icon: "file-text", count: docs.length, body: tabTable(["Document", "File", "Uploaded on", "Mandatory"], docs.map(function (d) {
-        return [recordLink("Documents.html", d.title), d.file ? VS.esc(d.file) : VS.badge(d.mandatory ? "Missing" : "No file", d.mandatory ? "danger" : "neutral"), d.uploaded ? VS.fmtDate(d.uploaded) : "—", d.mandatory ? "Yes" : "No"];
+        return [recordLink("Documents.html", d.title), d.file ? fileLink(d.file, d.title) : VS.badge(d.mandatory ? "Missing" : "No file", d.mandatory ? "danger" : "neutral"), d.uploaded ? VS.fmtDate(d.uploaded) : "—", d.mandatory ? "Yes" : "No"];
       }), "No documents.") },
     { label: "Leaves", icon: "plane", count: leaves.length, body: tabTable(["Reference", "Type", "Dates", { label: "Days", num: true }, "Status"], leaves.map(function (l) {
-        return [recordLink("Leaves.html", l.ref), VS.esc(l.type), VS.fmtDate(l.from) + (l.to !== l.from ? " – " + VS.fmtDate(l.to) : ""), l.days, VS.badge(l.status, leaveTones[l.status])];
+        return [recordLink("Leaves.html", l.ref), VS.esc(l.type), VS.fmtDate(l.from) + (l.to !== l.from ? " – " + VS.fmtDate(l.to) : ""), l.days, leaveStatusCell(l.status, l)];
       }), "No leave requests.") },
     { label: "Goals", icon: "target", count: goals.length, body: tabTable(["Goal", "Quarter", "Status", "Result"], goals.map(function (g) {
-        return [recordLink("Goals.html", g.goal), VS.esc(g.quarter), VS.badge(g.status, g.status === "Approved" ? "success" : "warning"), g.result != null && g.result !== "" ? pctMeter(g.result, [80, 50]) : "—"];
+        return [recordLink("Goals.html", g.goal), VS.esc(g.quarter), VS.badge(g.status, GOAL_TONES[g.status]), g.result != null && g.result !== "" ? pctMeter(g.result, [80, 50]) : "—"];
       }), "No goals.") }
   ];
 } });

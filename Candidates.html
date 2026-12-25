@@ -14,7 +14,7 @@
 <script src="js/vs.js"></script>
 <script src="site.js"></script>
 <script>
-VS.list(Object.assign({}, CANDIDATES, {
+VS.list(Object.assign({}, CANDIDATES, { records: live(DATA.candidates),
   title: "Candidates",
   columns: ["name", "posting", "applied", "ai", "human", "status"],
   sub: "email",

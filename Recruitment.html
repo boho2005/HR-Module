@@ -53,7 +53,7 @@ VS.list({
       set: function (r, v) { r.status = "Closed"; r.closeReason = v.closeReason; }, toast: "Job posting closed." },
     { label: "Reopen", icon: "rotate-ccw", when: function (r) { return r.status === "Closed"; }, set: function (r) { r.status = "Open"; r.closeReason = ""; }, toast: "Job posting reopened." }
   ],
-  records: DATA.postings
+  records: live(DATA.postings)
 });
 
 /* Job posting view: tabs at the top: Details, Candidates (viewTabs is in site.js). Best ranked first, as in Candidates.

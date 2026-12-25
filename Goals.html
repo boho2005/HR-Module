@@ -14,15 +14,21 @@
 <script src="js/vs.js"></script>
 <script src="site.js"></script>
 <script>
+DATA.goals.forEach(function (g) {
+  var e = DATA.employee(g.employee);
+  g.department = e.department; g.manager = e.manager;
+  if (!g.created) g.created = stamp(g.added);
+  if (!g.updated) g.updated = stamp(g.approved || g.added, "11:15");
+});
 VS.list({
   group: "Leaves & Goals", title: "Goals", singular: "Goal", name: "goal",
-  desc: "Quarterly goals employees chose, their approval and the result.",
-  note: "Employees choose their goals at the start of each quarter. A goal stays <strong>Pending</strong> until the employee's manager approves it. After the quarter ends the manager enters the <strong>Result</strong>: green 80% or more, amber 50–79%, red below 50%. HR only views goals.",
-  columns: ["goal", "employee", "quarter", "added", "status", "result"],
+  desc: "Submitted goals, their approval and their rating. Drafts stay with the employee until they submit them.",
+  note: "Employees write their goals and submit them; their manager approves them or returns them with a comment. After the quarter the employee rates each goal, then the manager gives the <strong>final rating</strong>: green 80% or more, amber 50–79%, red below 50%. Deadlines are in Settings › <a class=\"link\" href=\"GoalPeriods.html\">Goal Periods</a>. HR only views goals.",
+  columns: ["goal", "employee", "quarter", "status", "selfResult", "result"],
   sub: "department",
   sort: { name: "added", dir: -1 },
   filters: ["department", "employee", "quarter", "status"],
-  tabs: DATA.quarters.slice().reverse().map(function (q) {
+  tabs: DATA.quarters.slice().reverse().slice(0, 3).map(function (q) {
     return { label: q, where: function (r) { return r.quarter === q; } };
   }).concat([{ label: "All", where: function () { return true; } }]),
   fields: [
@@ -30,19 +36,13 @@ VS.list({
     { name: "employee", label: "Employee", type: "person", options: DATA.employeeNames, link: function (v) { return "Employees.html#view/" + VS.slug(v); } },
     { name: "department", label: "Department", type: "select", options: DATA.departments, filter: "combo" },
     { name: "quarter", label: "Quarter", type: "select", options: DATA.quarters },
+    { name: "desc", label: "How it is measured", type: "textarea", when: function (r) { return !!r.desc; } },
     { name: "added", label: "Added on", type: "date" },
-    { name: "status", label: "Status", type: "status", options: ["Pending", "Approved"], tones: { Pending: "warning", Approved: "success" } },
-    { name: "manager", label: "Approved by", type: "person", options: DATA.employeeNames, when: function (r) { return r.status === "Approved"; } },
-    { name: "approved", label: "Approved on", type: "date", when: function (r) { return r.status === "Approved"; } },
-    { name: "result", label: "Result", type: "number", suffix: "%",
-      show: function (v, r, inList) { return v == null || v === "" ? (inList ? "" : '<span class="cell-muted">Entered after the quarter ends</span>') : pctMeter(Number(v), [80, 50]); } }
-  ],
-  records: DATA.goals.map(function (g) {
-    var e = DATA.employee(g.employee);
-    return Object.assign({ department: e.department, manager: e.manager, created: stamp(g.added), updated: stamp(g.approved || g.added, "11:15") }, g);
-  })
+    { name: "manager", label: "Manager", type: "person", options: DATA.employeeNames }
+  ].concat(GOAL_RESULT_FIELDS),
+  records: DATA.goals.filter(function (g) { return g.status !== "Draft"; })   /* drafts stay private to the employee until submitted */
 });
-lockButtons(["new", "edit", "delete"], "View only: employees choose goals and managers approve them.");
+lockButtons(["new", "edit", "delete"], "View only: employees write goals and their managers approve and rate them.");
 </script>
 </body>
 </html>

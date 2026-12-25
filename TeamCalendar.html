@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Team Calendar · HR · Valleysoft</title>
+  <link rel="icon" href="assets/favicon.ico">
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+<script src="js/icons.js"></script>
+<script src="js/vs.js"></script>
+<script src="site.js"></script>
+<script>
+/* Manager: a month view of the team's leaves, to spot overlaps before approving.
+   Approved leave is green, requests still waiting are amber; Fridays, Saturdays and public holidays are shaded. */
+var ui = VS.ui, people = [ME].concat(DATA.team(ME).map(function (e) { return e.name; }));
+var month = TODAY.slice(0, 7);   /* "2026-12" */
+var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+function iso(y, m, d) { return y + "-" + ("0" + m).slice(-2) + "-" + ("0" + d).slice(-2); }
+function shift(n) { var y = +month.slice(0, 4), m = +month.slice(5) + n; if (m < 1) { m = 12; y--; } if (m > 12) { m = 1; y++; } month = y + "-" + ("0" + m).slice(-2); }
+function calendar() {
+  var y = +month.slice(0, 4), m = +month.slice(5), n = new Date(y, m, 0).getDate(), days = [];
+  for (var d = 1; d <= n; d++) { var dt = new Date(y, m - 1, d), i = iso(y, m, d); days.push({ iso: i, d: d, wd: "SMTWTFS"[dt.getDay()], off: dt.getDay() === 5 || dt.getDay() === 6, hol: DATA.holidayName(i) }); }
+  var cellBase = "height:24px;border-radius:4px;";
+  var head = '<tr><th style="width:150px">Team member</th>' + days.map(function (x) {
+    return '<th style="padding:4px 0;text-align:center;' + (x.iso === TODAY ? "color:var(--color-link);" : "") + '" title="' + VS.esc(x.hol) + '"><span style="display:block;font-size:10px;font-weight:400">' + x.wd + "</span>" + x.d + "</th>";
+  }).join("") + "</tr>";
+  var rows = people.map(function (p) {
+    var mine = DATA.leaves.filter(function (l) { return l.employee === p && (isTakenStatus(l.status) || l.status === "Pending"); });
+    return '<tr><td style="padding:6px 8px"><a class="cell-title" href="' + (p === ME ? "MyLeaves.html" : "MyTeam.html#view/" + VS.slug(p)) + '">' + VS.esc(p) + "</a>" + (p === ME ? '<span class="cell-sub">You</span>' : "") + "</td>" +
+      days.map(function (x) {
+        var l = mine.filter(function (q) { return q.from <= x.iso && q.to >= x.iso; })[0], style = cellBase, tip = x.hol;
+        if (x.off || x.hol) style += "background:var(--slate-100);";
+        else if (l) {
+          var waiting = l.status === "Pending";
+          style += waiting ? "background:var(--badge-warning-bg);border:1.5px dashed var(--badge-warning-fg);" : "background:var(--badge-success-fg);";
+          tip = p + ": " + l.type + " leave, " + l.status + " (" + l.ref + ")";
+        }
+        return '<td style="padding:2px 1px;border-left:0;border-right:0"><div style="' + style + '" title="' + VS.esc(tip) + '"></div></td>';
+      }).join("") + "</tr>";
+  }).join("");
+  var swatch = function (s, label) { return '<span style="display:inline-flex;align-items:center;gap:6px;margin-right:16px"><span style="display:inline-block;width:16px;height:12px;border-radius:3px;' + s + '"></span>' + label + "</span>"; };
+  return '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px">' +
+    '<div style="display:flex;align-items:center;gap:8px"><button class="icon-btn icon-btn--secondary" type="button" data-month="-1" aria-label="Previous month">' + VS.icon("chevron-left") + "</button>" +
+    "<strong>" + MONTHS[m - 1] + " " + y + '</strong><button class="icon-btn icon-btn--secondary" type="button" data-month="1" aria-label="Next month">' + VS.icon("chevron-right") + "</button></div>" +
+    '<div class="cell-muted">' + swatch("background:var(--badge-success-fg)", "Approved") + swatch("background:var(--badge-warning-bg);border:1.5px dashed var(--badge-warning-fg)", "Waiting for approval") +
+    swatch("background:var(--slate-100)", "Weekend or public holiday") + "</div></div>" +
+    '<table class="table" style="table-layout:fixed;width:100%"><thead>' + head + "</thead><tbody>" + rows + "</tbody></table>";
+}
+VS.page({
+  title: "Team Calendar", desc: "Your team's leaves by month. Hover a day for details.",
+  body: function () { return '<div data-cal>' + ui.card({ title: "Leaves", subtitle: "You and the people who report to you", flush: true, body: calendar() }) + "</div>"; },
+  ready: function (main) {
+    main.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-month]"); if (!b) return;
+      shift(+b.getAttribute("data-month"));
+      main.querySelector("[data-cal] .card__body").innerHTML = calendar();
+    });
+  }
+});
+</script>
+</body>
+</html>

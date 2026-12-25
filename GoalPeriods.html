@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Goal Periods · HR · Valleysoft</title>
+  <link rel="icon" href="assets/favicon.ico">
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+<script src="js/icons.js"></script>
+<script src="js/vs.js"></script>
+<script src="site.js"></script>
+<script>
+/* HR settings: per quarter, the last day to add goals and the rating window. */
+DATA.goalPeriods.forEach(function (p) { if (!p.created) p.created = "02/01/2026, 09:00"; });
+function stateOf(p) {
+  if (TODAY <= p.addBy) return ["Open for goals", "success"];
+  if (TODAY >= p.rateFrom && TODAY <= p.rateTo) return ["Open for rating", "info"];
+  if (TODAY > p.rateTo) return ["Closed", "neutral"];
+  return ["In progress", "warning"];
+}
+VS.list({
+  group: "Settings", title: "Goal Periods", singular: "Goal period", name: "quarter",
+  desc: "When goals can be added, and when they are rated, per quarter.",
+  formDesc: "Until the deadline, employees add and submit goals and managers approve them. Then everyone is locked until the rating window.",
+  note: "Until <strong>Add goals until</strong>, employees add, change and submit goals, and managers approve, return or add them. After it, no one can change that quarter's goals. Between the two rating dates the employee rates each goal, then the manager gives the final rating.",
+  columns: ["quarter", "addBy", "rateFrom", "rateTo", "state"],
+  sort: { name: "rateTo", dir: -1 },
+  fields: [
+    { name: "quarter", label: "Quarter", required: true, placeholder: "e.g. Q2 2027",
+      validate: function (v, all) { return v && !/^Q[1-4] \d{4}$/.test(v) ? "Write it as Q1 2027." : ""; } },
+    { name: "addBy", label: "Add goals until", type: "date", required: true },
+    { name: "rateFrom", label: "Rating opens", type: "date", required: true,
+      validate: function (v, all) { return v && all.addBy && v <= all.addBy ? "Must be after the deadline for adding goals." : ""; } },
+    { name: "rateTo", label: "Rating closes", type: "date", required: true,
+      validate: function (v, all) { return v && all.rateFrom && v < all.rateFrom ? "Must not be before the rating opens." : ""; } },
+    { name: "state", label: "Today", form: false, show: function (v, r) { var s = stateOf(r); return VS.badge(s[0], s[1]); } }
+  ],
+  records: live(DATA.goalPeriods)
+});
+lockButtons(["delete"], "Periods are kept: goals refer to them.");
+</script>
+</body>
+</html>

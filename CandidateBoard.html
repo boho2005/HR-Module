@@ -14,7 +14,7 @@
 <script src="js/vs.js"></script>
 <script src="site.js"></script>
 <script>
-VS.board(Object.assign({}, CANDIDATES, {
+VS.board(Object.assign({}, CANDIDATES, { records: live(DATA.candidates),
   title: "Candidate Board",
   desc: "Drag a candidate to move them through the hiring process.",
   switchTo: "Candidates.html",

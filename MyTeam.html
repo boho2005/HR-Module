@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Team Members · HR · Valleysoft</title>
+  <link rel="icon" href="assets/favicon.ico">
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+<script src="js/icons.js"></script>
+<script src="js/vs.js"></script>
+<script src="site.js"></script>
+<script>
+/* Manager: direct reports, read-only, with their leaves and goals in tabs. */
+var team = DATA.team(ME);
+team.forEach(function (e) { if (!e.created) e.created = stamp(e.contractStart); });
+VS.list({
+  group: "My Team", title: "Team Members", singular: "Team member", name: "name",
+  desc: "The people who report to you, from the Organization Chart.",
+  note: "Read-only. HR keeps employee records; tell HR if something is wrong.",
+  columns: ["name", "role", "type", "probationEnd", "status"],
+  sub: "email",
+  sort: { name: "name", dir: 1 },
+  filters: ["type", "status"],
+  fields: [
+    { name: "name", label: "Full name" }, { name: "empId", label: "Employee ID" }, { name: "role", label: "Role" }, { name: "email", label: "Email" },
+    { name: "phone", label: "Telephone" }, { name: "type", label: "Employment type" },
+    { name: "contractStart", label: "Contract start date", type: "date" }, { name: "contractEnd", label: "Contract end date", type: "date" },
+    { name: "probationEnd", label: "Probation end date", type: "date" },
+    { name: "status", label: "Status", type: "status", options: ["Working", "Suspended", "Resigned"], tones: { Working: "success", Suspended: "warning", Resigned: "danger" } }
+  ],
+  records: team
+});
+lockButtons(["new", "edit", "delete"], "HR keeps employee records.");
+viewTabs({ icon: "user", tabs: function (name) {
+  var leaves = DATA.leaves.filter(function (l) { return l.employee === name; }).sort(function (a, b) { return a.from < b.from ? 1 : -1; });
+  var goals = DATA.goals.filter(function (g) { return g.employee === name && g.status !== "Draft"; }).sort(function (a, b) { return (a.added < b.added) ? 1 : -1; });
+  return [
+    { label: "Leaves", icon: "plane", count: leaves.length, body: tabTable(["Reference", "Type", "Dates", { label: "Days", num: true }, "Status"], leaves.map(function (l) {
+        return [recordLink("TeamLeaves.html", l.ref), VS.esc(l.type), leaveDatesText(l), l.days, leaveStatusCell(l.status, l)];
+      }), "No leave requests.") },
+    { label: "Goals", icon: "target", count: goals.length, body: tabTable(["Goal", "Quarter", "Status", "Result"], goals.map(function (g) {
+        return [recordLink("TeamGoals.html", g.goal), VS.esc(g.quarter), VS.badge(g.status, GOAL_TONES[g.status]), g.result != null && g.result !== "" ? pctMeter(g.result, [80, 50]) : "—"];
+      }), "No goals.") }
+  ];
+} });
+</script>
+</body>
+</html>

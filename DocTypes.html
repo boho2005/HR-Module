@@ -37,7 +37,7 @@ VS.list({
         return inList ? VS.badge("Printable", "info") : '<span data-as="text" style="white-space:pre-wrap">' + VS.esc(v) + "</span>";
       } }
   ],
-  records: DATA.docTypes.map(function (t) { return Object.assign({ mandatory: false, template: "", created: "04/01/2026, 09:00" }, t); })
+  records: (DATA.docTypes.forEach(function (t) { ["mandatory", "template", "created"].forEach(function (k, i) { if (t[k] == null) t[k] = [false, "", "04/01/2026, 09:00"][i]; }); }), live(DATA.docTypes))
 });
 </script>
 </body>

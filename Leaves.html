@@ -14,18 +14,24 @@
 <script src="js/vs.js"></script>
 <script src="site.js"></script>
 <script>
+DATA.leaves.forEach(function (l) {   /* department and manager, for the filters */
+  var e = DATA.employee(l.employee);
+  l.department = e.department; l.manager = e.manager || "";
+  if (!l.created) l.created = stamp(l.requested);
+  if (!l.updated) l.updated = stamp(l.decided || l.requested, "10:30");
+});
 VS.list({
   group: "Leaves & Goals", title: "Leaves", singular: "Leave request", name: "ref",
-  desc: "Leave requests employees sent to their managers, and the result.",
-  note: "Employees send leave requests to their manager, who approves or declines them. A request is <strong>Out of Balance</strong> when the employee has fewer days left than requested. HR only sees the requests here. Balances: <a class=\"link\" href=\"report-leave-balances.html\">Leave Balances</a>.",
+  desc: "Leave requests employees sent to their managers, and the decisions.",
+  note: "Employees send leave requests to their direct manager, who approves or declines them; requests wait while the manager is on leave. A request that needs more days than are left shows <strong>over balance</strong>: if the manager approves it, the extra days are taken from next year or unpaid. HR only sees the requests here. Balances: <a class=\"link\" href=\"report-leave-balances.html\">Leave Balances</a>.",
   columns: ["ref", "employee", "type", "from", "days", "status"],
   sub: "department", tile: "type",
   sort: { name: "from", dir: -1 },
   filters: ["department", "employee", "type", "status", "from"],
   tabs: [
-    { label: "Pending", where: function (r) { return r.status === "Pending"; } },
+    { label: "Waiting for the manager", where: function (r) { return r.status === "Pending" || r.status === "Cancellation requested"; } },
     { label: "Approved", where: function (r) { return r.status === "Approved"; } },
-    { label: "Declined & out of balance", where: function (r) { return r.status === "Declined" || r.status === "Out of Balance"; } },
+    { label: "Declined, withdrawn & cancelled", where: function (r) { return ["Declined", "Withdrawn", "Cancelled"].indexOf(r.status) !== -1; } },
     { label: "All", where: function () { return true; } }
   ],
   fields: [
@@ -33,26 +39,16 @@ VS.list({
     { name: "ref", label: "Reference" },
     { name: "employee", label: "Employee", type: "person", options: DATA.employeeNames, link: function (v) { return "Employees.html#view/" + VS.slug(v); } },
     { name: "department", label: "Department", type: "select", options: DATA.departments, filter: "combo" },
-    { name: "type", label: "Leave type", type: "select", options: DATA.leaveTypes,
-      icons: { Regular: ["plane", "call"], Casual: ["clock", "todo"], Sick: ["triangle-alert", "email"] } },
+    { name: "type", label: "Leave type", type: "select", options: DATA.leaveTypes, icons: LEAVE_ICONS },
     { name: "from", label: "From", type: "date" },
     { name: "to", label: "To", type: "date" },
     { name: "days", label: "Working days", type: "number", suffix: "days" },
     { name: "requested", label: "Requested on", type: "date" },
-    { name: "reason", label: "Reason", type: "textarea" },
-    { section: "Result" },
-    { name: "status", label: "Status", type: "status", options: ["Pending", "Approved", "Declined", "Out of Balance"],
-      tones: { Pending: "warning", Approved: "success", Declined: "danger", "Out of Balance": "danger" } },
-    { name: "manager", label: "Manager", type: "person", options: DATA.employeeNames },
-    { name: "decided", label: "Decided on", type: "date", when: function (r) { return r.status !== "Pending"; } },
-    { name: "note", label: "Note", when: function (r) { return !!r.note; } }
-  ],
-  records: DATA.leaves.map(function (l) {
-    var e = DATA.employee(l.employee);
-    return Object.assign({ department: e.department, manager: e.manager || "", created: stamp(l.requested), updated: stamp(l.decided || l.requested, "10:30") }, l);
-  })
+    { name: "reason", label: "Reason", type: "textarea" }
+  ].concat(LEAVE_RESULT_FIELDS),
+  records: live(DATA.leaves)
 });
-lockButtons(["new", "edit", "delete"], "View only: employees request leave and managers decide in the employee portal.");
+lockButtons(["new", "edit", "delete"], "View only: employees request leave and their managers decide.");
 </script>
 </body>
 </html>

@@ -14,6 +14,7 @@
 <script src="js/vs.js"></script>
 <script src="site.js"></script>
 <script>
+/* One Dashboard per role: HR, Manager, Employee (the role is chosen in the user menu, on this page only). */
 var ui = VS.ui;
 var working = DATA.employees.filter(function (e) { return e.status === "Working"; });
 var alerts = DATA.alerts(), missing = DATA.missingDocs(), onLeave = DATA.onLeaveToday();
@@ -23,8 +24,9 @@ var pipeline = DATA.candidates.filter(function (c) { return openTitles.indexOf(c
 var missingCount = Object.keys(missing).reduce(function (t, k) { return t + missing[k].length; }, 0);
 
 function empLink(name) { return '<a class="cell-title" href="Employees.html#view/' + VS.slug(name) + '">' + VS.esc(name) + "</a>"; }
-function approvedDays(type) { return DATA.leaves.filter(function (l) { return l.type === type && l.status === "Approved"; }).reduce(function (t, l) { return t + l.days; }, 0); }
+function approvedDays(type) { return DATA.leaves.filter(function (l) { return l.type === type && isTakenStatus(l.status); }).reduce(function (t, l) { return t + Number(l.days); }, 0); }
 
+function hrDashboard() {
 VS.page({
   title: "Dashboard", desc: "Good morning, Hany",
   body: function () {
@@ -52,6 +54,81 @@ VS.page({
     ]);
   }
 });
+}
+
+function leaveRow(l, page) { return [recordLink(page, l.ref), VS.esc(l.type), leaveDatesText(l), leaveStatusCell(l.status, l)]; }
+
+function employeeDashboard() {
+  var mine = DATA.leaves.filter(function (l) { return l.employee === ME; });
+  var openReq = mine.filter(function (l) { return l.status === "Pending" || l.status === "Cancellation requested"; });
+  var upcoming = mine.filter(function (l) { return isTakenStatus(l.status) && l.to >= TODAY; });
+  var q = "Q4 2026", goals = DATA.goals.filter(function (g) { return g.employee === ME && g.quarter === q; });
+  var toRate = goals.filter(function (g) { return g.status === "Approved" && DATA.canRate(g.quarter); });
+  var missingMine = DATA.missingDocs()[ME] || [];
+  var reg = DATA.left(ME, "Regular"), cas = DATA.left(ME, "Casual");
+  VS.page({
+    title: "Dashboard", desc: "Good morning, " + ME.split(" ")[0],
+    body: function () {
+      return ui.row([
+        ui.stat({ label: "Regular days left", value: reg, icon: "plane", danger: reg <= 0, note: "of " + DATA.entitlement.Regular + " in 2026" }),
+        ui.stat({ label: "Casual days left", value: cas, icon: "clock", danger: cas <= 0, note: "of " + DATA.entitlement.Casual + " in 2026" }),
+        ui.stat({ label: "Requests waiting", value: openReq.length, icon: "hourglass", note: "for " + (DATA.approverOf(ME) || "approval") }),
+        ui.stat({ label: "Goals to rate", value: toRate.length, icon: "target", danger: toRate.length > 0, note: q + ", until " + VS.fmtDate(DATA.period(q).rateTo) })
+      ]) + ui.row([
+        ui.card({ title: "My leave requests", subtitle: "Waiting, and approved leave still to come", flush: true, link: ["My Leaves", "MyLeaves.html"],
+          body: tabTable(["Request", "Type", "Dates", "Status"], openReq.concat(upcoming).map(function (l) { return leaveRow(l, "MyLeaves.html"); }), "Nothing waiting or coming up.") }),
+        ui.card({ title: "My goals – " + q, subtitle: "Rate each approved goal before the window closes", flush: true, link: ["My Goals", "MyGoals.html"],
+          body: tabTable(["Goal", "Status", "My rating"], goals.map(function (g) {
+            return [recordLink("MyGoals.html", g.goal), VS.badge(g.status, GOAL_TONES[g.status]), g.selfResult != null ? pctMeter(g.selfResult, [80, 50]) : "—"];
+          }), "No goals this quarter.") })
+      ]) + ui.row([
+        ui.card({ title: "Documents HR still needs", subtitle: missingMine.length ? "Please bring them to HR" : "Your file is complete", flush: true, link: ["My Documents", "MyDocuments.html"],
+          body: tabTable(["Document", ""], missingMine.map(function (t) { return [VS.esc(t), VS.badge("Missing", "danger")]; }), "Nothing missing.") }),
+        ui.card({ title: "My letter requests", subtitle: "Letters you asked HR for", flush: true, link: ["My Letter Requests", "MyLetters.html"],
+          body: tabTable(["Letter", "Purpose", "Status"], DATA.letterRequests.filter(function (l) { return l.employee === ME; }).map(function (l) {
+            return [recordLink("MyLetters.html", l.ref) + '<span class="cell-sub">' + VS.esc(l.type) + "</span>", VS.esc(l.purpose), VS.badge(l.status, LETTER_TONES[l.status])];
+          }), "No letter requests.") })
+      ]);
+    }
+  });
+}
+
+function managerDashboard() {
+  var team = DATA.team(ME).map(function (e) { return e.name; });
+  var leaves = DATA.leaves.filter(function (l) { return team.indexOf(l.employee) !== -1; });
+  var toDecide = leaves.filter(function (l) { return l.status === "Pending" || l.status === "Cancellation requested"; });
+  var goals = DATA.goals.filter(function (g) { return team.indexOf(g.employee) !== -1; });
+  var toApprove = goals.filter(function (g) { return g.status === "Submitted"; }), toRate = goals.filter(function (g) { return g.status === "Self-rated" && DATA.canRate(g.quarter); });
+  var soon = addDays(TODAY, 14), away = leaves.filter(function (l) { return isTakenStatus(l.status) && l.to >= TODAY && l.from <= soon; });
+  var teamAlerts = DATA.alerts().filter(function (a) { return team.indexOf(a.employee) !== -1; });
+  var meAway = DATA.awayUntil(ME);
+  var waiting = toDecide.map(function (l) {
+    return [recordLink("TeamLeaves.html", l.ref), VS.esc(l.employee), VS.esc(l.status === "Cancellation requested" ? "Cancel " + l.type.toLowerCase() + " leave, " + leaveDatesText(l) : l.type + " leave, " + leaveDatesText(l)), leaveStatusCell(l.status, l)];
+  }).concat(toApprove.concat(toRate).map(function (g) {
+    return [recordLink("TeamGoals.html", g.goal), VS.esc(g.employee), VS.esc(g.status === "Submitted" ? "Goal to approve, " + g.quarter : "Goal to rate (" + g.selfResult + "% self-rating)"), VS.badge(g.status, GOAL_TONES[g.status])];
+  }));
+  VS.page({
+    title: "Dashboard", desc: "Good morning, " + ME.split(" ")[0] + (meAway ? ". You are on leave until " + VS.fmtDate(meAway) + "; your team's requests wait for your return." : ""),
+    body: function () {
+      return ui.row([
+        ui.stat({ label: "Leave requests to decide", value: toDecide.length, icon: "plane", danger: toDecide.length > 0, note: "incl. cancellations" }),
+        ui.stat({ label: "Goals to approve", value: toApprove.length, icon: "target", danger: toApprove.length > 0, note: "submitted by your team" }),
+        ui.stat({ label: "Goals to rate", value: toRate.length, icon: "star", danger: toRate.length > 0, note: "self-rated, waiting for you" }),
+        ui.stat({ label: "Team on leave today", value: away.filter(function (l) { return l.from <= TODAY; }).length, icon: "users", note: "of " + team.length + " people" })
+      ]) + ui.row([
+        ui.card({ title: "Waiting for you", subtitle: "Open an item and choose Edit to decide", flush: true, link: ["Team Leaves", "TeamLeaves.html"],
+          body: tabTable(["Item", "Employee", "What", "Status"], waiting, "Nothing is waiting for you.") }),
+        ui.card({ title: "Who's away", subtitle: "Approved leave in the next 14 days", flush: true, link: ["Team Calendar", "TeamCalendar.html"],
+          body: tabTable(["Employee", "Type", "Dates"], away.map(function (l) { return [VS.esc(l.employee), VS.esc(l.type), leaveDatesText(l)]; }), "No one is away.") })
+      ]) + ui.card({ title: "Probation & contract dates", subtitle: "Your team, next weeks", flush: true, link: ["Team Members", "MyTeam.html"],
+        body: tabTable(["Employee", "Ends", "Date", { label: "In", num: true }], teamAlerts.map(function (a) {
+          return [recordLink("MyTeam.html", a.employee), VS.badge(a.kind, a.kind === "Probation" ? "warning" : "info"), VS.fmtDate(a.date), a.days + " days"];
+        }), "Nothing coming up.") });
+    }
+  });
+}
+
+({ hr: hrDashboard, manager: managerDashboard, employee: employeeDashboard })[ROLE]();
 </script>
 </body>
 </html>

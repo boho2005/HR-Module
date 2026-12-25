@@ -42,7 +42,7 @@ VS.list({
     meta: function (q) { return q.type + (q.type === "List" && q.listValues ? ": " + q.listValues : "") ; },
     badge: function (q) { return q.mandatory ? ["Mandatory", "warning"] : ["Optional", "neutral"]; }
   },
-  records: DATA.jobCategories
+  records: live(DATA.jobCategories)
 });
 </script>
 </body>

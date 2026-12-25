@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My Goals · HR · Valleysoft</title>
+  <link rel="icon" href="assets/favicon.ico">
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+<script src="js/icons.js"></script>
+<script src="js/vs.js"></script>
+<script src="site.js"></script>
+<script>
+/* Employee: own goals. Draft > Submit > (manager) Approved or returned > Self-rate > (manager) Rated.
+   A goal can be changed only as a draft; a submitted goal can be withdrawn back to draft. Edit is enabled only when
+   there is something to do (see why() below). Nothing can be added, changed or submitted after the quarter's deadline. */
+var mine = DATA.goals.filter(function (g) { return g.employee === ME; });
+mine.forEach(function (g) { if (!g.created) g.created = stamp(g.added); });
+var open = DATA.openQuarters();
+function periodsText() {
+  var add = open.map(function (q) { return q + " until " + VS.fmtDate(DATA.period(q).addBy); });
+  var rate = DATA.quarters.filter(DATA.canRate).map(function (q) { return q + " until " + VS.fmtDate(DATA.period(q).rateTo); });
+  return (add.length ? "You can add goals for " + add.join(", ") + ". " : "No quarter is open for new goals. ") + (rate.length ? "Rating is open for " + rate.join(", ") + "." : "");
+}
+var editable = function (r, isNew) { return isNew || r.status === "Draft"; }, locked = function (r, isNew) { return !isNew && r.status !== "Draft"; };
+function lockedCopies(g) { g._goal = g.goal; g._quarter = g.quarter; g._desc = g.desc || ""; }
+mine.forEach(lockedCopies);
+/* Why Edit is disabled, per status ("" = enabled) */
+function why(r) {
+  var p = DATA.period(r.quarter), q = r.quarter;
+  if (r.status === "Draft") return DATA.canAddGoals(q) ? "" : "The deadline for adding " + q + " goals has passed.";
+  if (r.status === "Submitted") return DATA.canAddGoals(q) ? "" : "Waiting for your manager's approval.";
+  if (r.status === "Approved") return DATA.canRate(q) ? "" : TODAY < p.rateFrom ? "Approved. You can rate it from " + VS.fmtDate(p.rateFrom) + "." : "Approved. The rating period has ended.";
+  if (r.status === "Self-rated") return "Waiting for your manager's rating.";
+  return "Rated: this goal is closed.";
+}
+VS.list({
+  group: "My Leaves & Goals", title: "My Goals", singular: "Goal", name: "goal", newLabel: "New goal",
+  desc: "Your goals each quarter, your manager's approval and the ratings.",
+  formDesc: "Save it as a draft, then choose Submit to send it to your manager. Once submitted it can no longer be changed, unless you withdraw it.",
+  note: periodsText() + " A goal can be changed only as a draft: withdraw a submitted goal to change it. Your manager approves your goals and gives the final rating after you rate them.",
+  columns: ["goal", "quarter", "status", "selfResult", "result"],
+  sub: "desc",
+  sort: { name: "added", dir: -1 },
+  filters: ["quarter", "status"],
+  tabs: DATA.quarters.slice().reverse().slice(0, 3).map(function (q) {
+    return { label: q, where: function (r) { return r.quarter === q; } };
+  }).concat([{ label: "All", where: function () { return true; } }]),
+  fields: [
+    { name: "goal", label: "Goal", full: true, required: true, formWhen: editable, placeholder: "e.g. Reduce page load time below 2 seconds" },
+    { name: "quarter", label: "Quarter", type: "select", required: true, formWhen: function (r, isNew) { return isNew; }, options: function () { return DATA.openQuarters(); },
+      help: "Only quarters still open for new goals." },
+    { name: "desc", label: "How it will be measured", type: "textarea", full: true, formWhen: editable },
+    { name: "_goal", label: "Goal", full: true, readonly: true, view: false, formWhen: locked },
+    { name: "_quarter", label: "Quarter", readonly: true, view: false, formWhen: locked },
+    { name: "_desc", label: "How it will be measured", type: "textarea", full: true, readonly: true, view: false, formWhen: locked },
+    { name: "added", label: "Added on", type: "date", form: false }
+  ].concat(GOAL_RESULT_FIELDS),
+  beforeSave: function (r, isNew) {
+    if (isNew) { r.employee = ME; r.added = TODAY; r.addedBy = ME; r.status = "Draft"; DATA.goals.push(r); }
+    if (isNew || r.status === "Draft") lockedCopies(r);
+  },
+  editActions: [
+    { label: "Submit", icon: "check", tone: "success", when: function (r) { return r.status === "Draft" && DATA.canAddGoals(r.quarter); },
+      set: function (r) { r.status = "Submitted"; r.returnNote = ""; }, toast: "Goal sent to your manager." },
+    { label: "Withdraw", icon: "rotate-ccw", tone: "danger", when: function (r) { return r.status === "Submitted" && DATA.canAddGoals(r.quarter); },
+      title: "Withdraw this goal?", message: "It goes back to draft so you can change it, then submit it again.", submit: "Withdraw",
+      set: function (r) { r.status = "Draft"; }, toast: "Goal withdrawn. It is a draft again." },
+    { label: "Rate my goal", icon: "star", when: function (r) { return r.status === "Approved" && DATA.canRate(r.quarter); },
+      title: "Rate your goal", message: "How much did you accomplish? Your manager gives the final rating after you.",
+      fields: [{ name: "selfResult", label: "My rating", type: "number", suffix: "%", min: 0, max: 100, required: true, validate: pct100 }], submit: "Send rating",
+      set: function (r, v) { r.status = "Self-rated"; r.selfResult = Number(v.selfResult); r.selfRated = TODAY; }, toast: "Rating sent to your manager." }
+  ],
+  records: live(mine)
+});
+if (!open.length) lockButtons(["new"], "No quarter is open for new goals.");
+lockButtons(["delete"], "Goals are kept for the record. Leave a draft unsent if you no longer need it.");
+editWhen(mine, why);
+lockSave("Only a draft can be changed.");
+</script>
+</body>
+</html>

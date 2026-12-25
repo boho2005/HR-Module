@@ -23,19 +23,20 @@ VS.report({
   ],
   render: function (f) {
     var goals = DATA.goals.filter(function (g) {
+      if (g.status === "Draft") return false;   /* drafts are not goals yet */
       return (f.quarter === "All" || g.quarter === f.quarter) && (f.department === "All" || DATA.employee(g.employee).department === f.department);
     });
-    var scored = goals.filter(function (g) { return g.result != null; });
+    var scored = goals.filter(function (g) { return g.status === "Rated" && g.result != null; });
     function avg(list) { return list.length ? Math.round(list.reduce(function (t, g) { return t + g.result; }, 0) / list.length) : 0; }
     var people = []; goals.forEach(function (g) { if (people.indexOf(g.employee) === -1) people.push(g.employee); });
     return ui.row([
       ui.stat({ label: "Goals", value: goals.length, icon: "target", note: "in this selection" }),
-      ui.stat({ label: "Pending approval", value: goals.filter(function (g) { return g.status === "Pending"; }).length, icon: "clock", note: "waiting for the manager" }),
-      ui.stat({ label: "With a result", value: scored.length, icon: "circle-check", note: "quarter ended" }),
-      ui.stat({ label: "Average result", value: avg(scored) + "%", icon: "percent", note: "of goals with a result" })
+      ui.stat({ label: "Waiting for the manager", value: goals.filter(function (g) { return g.status === "Submitted" || g.status === "Self-rated"; }).length, icon: "clock", note: "to approve or to rate" }),
+      ui.stat({ label: "Rated", value: scored.length, icon: "circle-check", note: "final rating given" }),
+      ui.stat({ label: "Average rating", value: avg(scored) + "%", icon: "percent", note: "manager's final rating" })
     ]) + ui.row([
       ui.card({ title: "Average result per quarter", subtitle: "Goals with a result",
-        body: ui.columns(DATA.quarters.map(function (q) { return q.slice(0, 2); }), [{ name: "Average result %", tone: "chart-1", values: DATA.quarters.map(function (q) {
+        body: ui.columns(DATA.quarters.map(function (q) { return q.replace(" 20", " '"); }), [{ name: "Average result %", tone: "chart-1", values: DATA.quarters.map(function (q) {
           return avg(scored.filter(function (g) { return g.quarter === q; }));
         }) }]) }),
       ui.card({ title: "Results", subtitle: "Green 80%+, amber 50–79%, red below 50%",
@@ -45,8 +46,8 @@ VS.report({
           { label: "Below 50%", value: scored.filter(function (g) { return g.result < 50; }).length, tone: "danger" }
         ], "goals") })
     ]) + ui.card({ title: "Per employee", flush: true,
-      body: ui.table(["Employee", { label: "Goals", num: true }, { label: "With result", num: true }, "Average result"], people.map(function (p) {
-        var mine = goals.filter(function (g) { return g.employee === p; }), done = mine.filter(function (g) { return g.result != null; });
+      body: ui.table(["Employee", { label: "Goals", num: true }, { label: "Rated", num: true }, "Average rating"], people.map(function (p) {
+        var mine = goals.filter(function (g) { return g.employee === p; }), done = mine.filter(function (g) { return g.status === "Rated" && g.result != null; });
         return ['<a class="cell-title" href="Goals.html">' + VS.esc(p) + "</a>", mine.length, done.length, done.length ? pctMeter(avg(done), [80, 50]) : '<span class="cell-muted">No result yet</span>'];
       }), ["Total", goals.length, scored.length, scored.length ? avg(scored) + "%" : "—"]) });
   }

@@ -23,31 +23,32 @@ VS.report({
   ],
   render: function (f) {
     var emps = DATA.employees.filter(function (e) {
-      var left = ENT.Regular - DATA.taken(e.name, "Regular");
+      var left = DATA.left(e.name, "Regular");
       return (f.department === "All" || e.department === f.department) &&
         (f.left === "All" || (f.left === "Regular leave used up" ? left <= 0 : left > 0));
     });
     var names = emps.map(function (e) { return e.name; });
-    function sum(type) { return emps.reduce(function (t, e) { return t + DATA.taken(e.name, type); }, 0); }
-    var oob = DATA.leaves.filter(function (l) { return l.status === "Out of Balance" && names.indexOf(l.employee) !== -1; }).length;
-    var regTaken = sum("Regular"), casTaken = sum("Casual");
+    function sum(fn) { return emps.reduce(function (t, e) { return t + fn(e.name); }, 0); }
+    var over = DATA.leaves.filter(function (l) { return isTakenStatus(l.status) && Number(l.overBalance) > 0 && names.indexOf(l.employee) !== -1; });
+    var nextYear = over.filter(function (l) { return l.extra !== "Unpaid"; }).reduce(function (t, l) { return t + Number(l.overBalance); }, 0);
+    var unpaidExtra = over.filter(function (l) { return l.extra === "Unpaid"; }).reduce(function (t, l) { return t + Number(l.overBalance); }, 0);
+    var regTaken = sum(function (n) { return DATA.taken(n, "Regular"); }), casTaken = sum(function (n) { return DATA.taken(n, "Casual"); }), unpaid = sum(DATA.unpaidDays);
     var regPct = emps.length ? Math.round(regTaken * 100 / (ENT.Regular * emps.length)) : 0;
-    function cell(name, type) {
-      var taken = DATA.taken(name, type), left = Math.max(0, ENT[type] - taken);
-      return [taken, left === 0 ? VS.badge("0", "danger") : left];
-    }
+    function leftCell(name, type) { var left = DATA.left(name, type); return left <= 0 ? VS.badge(String(left), "danger") : left; }
     return ui.row([
       ui.stat({ label: "Employees", value: emps.length, icon: "users", note: "in this selection" }),
       ui.stat({ label: "Regular days taken", value: regTaken, icon: "plane", note: regPct + "% of " + ENT.Regular * emps.length + " days" }),
       ui.stat({ label: "Casual days taken", value: casTaken, icon: "clock", note: "of " + ENT.Casual * emps.length + " days" }),
-      ui.stat({ label: "Out of balance requests", value: oob, icon: "ban", danger: oob > 0, note: "asked for more than was left" })
-    ]) + ui.card({ title: "Balance per employee", subtitle: "Entitlement: " + ENT.Regular + " regular and " + ENT.Casual + " casual days a year", flush: true,
-      body: ui.table(["Employee", { label: "Regular taken", num: true }, { label: "Regular left", num: true }, { label: "Casual taken", num: true }, { label: "Casual left", num: true }, "Regular used"],
+      ui.stat({ label: "Approved over balance", value: over.length, icon: "triangle-alert", danger: over.length > 0, note: nextYear + " days from next year, " + unpaidExtra + " unpaid" })
+    ]) + ui.card({ title: "Balance per employee", subtitle: "Entitlement: " + ENT.Regular + " regular and " + ENT.Casual + " casual days a year. A negative balance is taken from next year.", flush: true,
+      body: ui.table(["Employee", { label: "Regular taken", num: true }, { label: "Regular left", num: true }, { label: "Casual taken", num: true }, { label: "Casual left", num: true }, { label: "Unpaid days", num: true }, "Regular used"],
         emps.map(function (e) {
-          var r = cell(e.name, "Regular"), c = cell(e.name, "Casual"), used = Math.round(DATA.taken(e.name, "Regular") * 100 / ENT.Regular);
-          return ['<a class="cell-title" href="Leaves.html">' + VS.esc(e.name) + '</a><span class="cell-sub">' + VS.esc(e.department) + "</span>", r[0], r[1], c[0], c[1], '<div class="target-cell target-cell--stack"><span class="meter"><span class="meter__fill" style="width:' + Math.min(100, used) + '%"></span></span><span class="target-cell__text"><strong>' + used + '%</strong></span></div>'];
+          var used = Math.round(DATA.taken(e.name, "Regular") * 100 / ENT.Regular);
+          return ['<a class="cell-title" href="Employees.html#view/' + VS.slug(e.name) + '">' + VS.esc(e.name) + '</a><span class="cell-sub">' + VS.esc(e.department) + "</span>",
+            DATA.taken(e.name, "Regular"), leftCell(e.name, "Regular"), DATA.taken(e.name, "Casual"), leftCell(e.name, "Casual"), DATA.unpaidDays(e.name),
+            '<div class="target-cell target-cell--stack"><span class="meter"><span class="meter__fill" style="width:' + Math.min(100, used) + '%"></span></span><span class="target-cell__text"><strong>' + used + "%</strong></span></div>"];
         }),
-        ["Total", regTaken, Math.max(0, ENT.Regular * emps.length - regTaken), casTaken, Math.max(0, ENT.Casual * emps.length - casTaken), ""]) });
+        ["Total", regTaken, ENT.Regular * emps.length - regTaken, casTaken, ENT.Casual * emps.length - casTaken, unpaid, ""]) });
   }
 });
 </script>
