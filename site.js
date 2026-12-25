@@ -375,6 +375,7 @@ var DATA = {
     { goal: "Migrate the reporting service to the new data warehouse", employee: "Sara Ahmed",  quarter: "Q3 2026", added: "2026-07-05", approved: "2026-07-08", status: "Rated", selfResult: 90,  result: 85 },
     { goal: "Document the leave approval process",                   employee: "Rania Adel",    quarter: "Q3 2026", added: "2026-07-06", approved: "2026-07-09", status: "Rated", selfResult: 95,  result: 95 },
     { goal: "Automate the payroll regression suite",                 employee: "Youssef Magdy", quarter: "Q3 2026", added: "2026-07-07", approved: "2026-07-12", status: "Rated", selfResult: 60,  result: 45 },
+    { goal: "Automate the code-review checklist",                   employee: "Sara Ahmed",    quarter: "Q3 2026", added: "2026-07-14", approved: "2026-07-16", status: "Approved", desc: "A bot that comments on every pull request with the checklist items it can verify." },
     { goal: "Cut sprint carry-over below 10%",                       employee: "Karim Nour",    quarter: "Q3 2026", added: "2026-07-05", approved: "2026-07-06", status: "Rated", selfResult: 75,  result: 70 },
     { goal: "Lead the design review for the mobile app revamp",      employee: "Sara Ahmed",    quarter: "Q4 2026", added: "2026-10-04", approved: "2026-10-06", status: "Approved" },
     { goal: "Write the payroll module developer guide",              employee: "Sara Ahmed",    quarter: "Q4 2026", added: "2026-10-07", approved: "2026-10-09", status: "Self-rated", selfResult: 90, selfRated: "2026-12-17" },
@@ -546,7 +547,7 @@ DATA.files = {};        /* copies of files uploaded in this session, by file nam
 /* ---------- Session: shared data across pages ----------
    The kit keeps records in memory, one page at a time. The data below is saved when a page is left and read back
    on the next page, so what one role does shows up for the others. A new browser session starts from the samples. */
-var DATA_VERSION = 5, RESETTING = false, SAVE_HOOKS = [];
+var DATA_VERSION = 6, RESETTING = false, SAVE_HOOKS = [];
 var PERSIST = ["employees", "roles", "leaves", "goals", "goalPeriods", "holidays", "docTypes", "jobCategories", "postings", "candidates", "documents", "letterRequests", "inboxState", "files"];
 (function () {
   try {
@@ -708,13 +709,27 @@ DATA.period = function (q) { return DATA.goalPeriods.filter(function (p) { retur
 DATA.canAddGoals = function (q) { var p = DATA.period(q); return !!p.addBy && TODAY <= p.addBy; };
 DATA.canRate = function (q) { var p = DATA.period(q); return !!p.rateFrom && TODAY >= p.rateFrom && TODAY <= p.rateTo; };
 DATA.openQuarters = function () { return DATA.quarters.filter(DATA.canAddGoals); };
+DATA.rateWindowClosed = function (q) { var p = DATA.period(q); return !!p.rateTo && TODAY > p.rateTo; };
+/* The manager rates a self-rated goal from the day rating opens, and an approved goal the employee never rated
+   once the rating window has closed, so no goal is left without a final rating. */
+DATA.managerCanRate = function (g) {
+  var p = DATA.period(g.quarter);
+  return (g.status === "Self-rated" && !!p.rateFrom && TODAY >= p.rateFrom) || (g.status === "Approved" && DATA.rateWindowClosed(g.quarter));
+};
 function resultCell(v) { return v == null || v === "" ? "" : pctMeter(Number(v), [80, 50]); }
+/* Status badge, plus a flag when the employee missed the rating window (the manager then rates the goal alone) */
+function goalStatusCell(g) {
+  var missed = g.status === "Approved" && DATA.rateWindowClosed(g.quarter);
+  var flag = missed ? VS.badge(g.employee === ME ? "You did not rate it" : "Not rated by employee", "warning").replace("<span ", '<span style="white-space:normal;max-width:110px;line-height:1.3" ') : "";
+  return VS.badge(g.status, GOAL_TONES[g.status] || "neutral") + (flag ? '<span style="display:block;margin-top:4px">' + flag + "</span>" : "");
+}
 var GOAL_RESULT_FIELDS = [   /* view only, so no section heading (it would show empty in the Edit panel) */
-  { name: "status", label: "Status", type: "status", form: false, options: GOAL_STATUSES, tones: GOAL_TONES },
+  { name: "status", label: "Status", type: "status", form: false, options: GOAL_STATUSES, tones: GOAL_TONES, show: function (v, r) { return goalStatusCell(r); } },
   { name: "addedBy", label: "Added by", form: false, when: function (r) { return !!r.addedBy && r.addedBy !== r.employee; } },
   { name: "returnNote", label: "Manager's comment", form: false, full: true, when: function (r) { return !!r.returnNote; } },
   { name: "approved", label: "Approved on", type: "date", form: false, when: function (r) { return !!r.approved; } },
-  { name: "selfResult", label: "Employee's rating", type: "number", form: false, when: function (r) { return r.selfResult != null && r.selfResult !== ""; }, show: resultCell },
+  { name: "selfResult", label: "Employee's rating", type: "number", form: false, when: function (r) { return (r.selfResult != null && r.selfResult !== "") || r.status === "Rated"; },
+    show: function (v, r, inList) { return v == null || v === "" ? (r.status === "Rated" ? '<span class="cell-muted">Did not rate</span>' : "") : resultCell(v); } },
   { name: "result", label: "Manager's rating (final)", type: "number", form: false, show: function (v, r, inList) {
       return v == null || v === "" ? (inList ? "" : '<span class="cell-muted">Rated by the manager between ' + VS.fmtDate(DATA.period(r.quarter).rateFrom) + " and " + VS.fmtDate(DATA.period(r.quarter).rateTo) + "</span>") : resultCell(v);
     } }
@@ -784,10 +799,11 @@ DATA.inboxFor = function (role, me) {
         details: l.type + " leave, " + leaveDatesText(l) + ", " + l.days + " day" + (l.days > 1 ? "s" : "") + "." + (Number(l.overBalance) > 0 && !cancel ? " " + l.overBalance + " days over balance." : "") + (cancel ? " " + (l.cancelReason || "") : ""),
         link: "TeamLeaves.html#view/" + VS.slug(l.ref) });
     });
-    DATA.goals.filter(function (g) { return DATA.approverOf(g.employee) === me && (g.status === "Submitted" || (g.status === "Self-rated" && DATA.canRate(g.quarter))); }).forEach(function (g) {
-      var rate = g.status === "Self-rated";
-      add({ title: (rate ? "Goal to rate – " : "Goal to approve – ") + g.employee + ": " + g.goal, type: "Goal", kind: "Action needed", received: rate ? g.selfRated || TODAY : g.added,
-        details: rate ? g.employee + " rated it " + g.selfResult + "%. Enter your rating by " + VS.fmtDate(DATA.period(g.quarter).rateTo) + "." : g.quarter + ". Approve it or return it with a comment by " + VS.fmtDate(DATA.period(g.quarter).addBy) + ".",
+    DATA.goals.filter(function (g) { return DATA.approverOf(g.employee) === me && ((g.status === "Submitted" && DATA.canAddGoals(g.quarter)) || DATA.managerCanRate(g)); }).forEach(function (g) {
+      var rate = g.status !== "Submitted", unrated = g.status === "Approved";
+      add({ title: (rate ? "Goal to rate – " : "Goal to approve – ") + g.employee + ": " + g.goal, type: "Goal", kind: "Action needed", received: rate ? g.selfRated || DATA.period(g.quarter).rateTo : g.added,
+        details: unrated ? g.employee + " did not rate it before " + VS.fmtDate(DATA.period(g.quarter).rateTo) + ". Give the final rating."
+          : rate ? g.employee + " rated it " + g.selfResult + "%. Give your final rating." : g.quarter + ". Approve it or return it with a comment by " + VS.fmtDate(DATA.period(g.quarter).addBy) + ".",
         link: "TeamGoals.html#view/" + VS.slug(g.goal) });
     });
     DATA.alerts().filter(function (a) { return DATA.approverOf(a.employee) === me; }).forEach(function (a) {

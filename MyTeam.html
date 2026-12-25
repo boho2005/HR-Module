@@ -43,7 +43,7 @@ viewTabs({ icon: "user", tabs: function (name) {
         return [recordLink("TeamLeaves.html", l.ref), VS.esc(l.type), leaveDatesText(l), l.days, leaveStatusCell(l.status, l)];
       }), "No leave requests.") },
     { label: "Goals", icon: "target", count: goals.length, body: tabTable(["Goal", "Quarter", "Status", "Result"], goals.map(function (g) {
-        return [recordLink("TeamGoals.html", g.goal), VS.esc(g.quarter), VS.badge(g.status, GOAL_TONES[g.status]), g.result != null && g.result !== "" ? pctMeter(g.result, [80, 50]) : "—"];
+        return [recordLink("TeamGoals.html", g.goal), VS.esc(g.quarter), goalStatusCell(g), g.result != null && g.result !== "" ? pctMeter(g.result, [80, 50]) : "—"];
       }), "No goals.") }
   ];
 } });

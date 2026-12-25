@@ -33,7 +33,7 @@ function why(r) {
   var p = DATA.period(r.quarter), q = r.quarter;
   if (r.status === "Draft") return DATA.canAddGoals(q) ? "" : "The deadline for adding " + q + " goals has passed.";
   if (r.status === "Submitted") return DATA.canAddGoals(q) ? "" : "Waiting for your manager's approval.";
-  if (r.status === "Approved") return DATA.canRate(q) ? "" : TODAY < p.rateFrom ? "Approved. You can rate it from " + VS.fmtDate(p.rateFrom) + "." : "Approved. The rating period has ended.";
+  if (r.status === "Approved") return DATA.canRate(q) ? "" : TODAY < p.rateFrom ? "Approved. You can rate it from " + VS.fmtDate(p.rateFrom) + "." : "Approved. The rating period has ended; your manager gives the final rating.";
   if (r.status === "Self-rated") return "Waiting for your manager's rating.";
   return "Rated: this goal is closed.";
 }

@@ -79,7 +79,7 @@ function employeeDashboard() {
           body: tabTable(["Request", "Type", "Dates", "Status"], openReq.concat(upcoming).map(function (l) { return leaveRow(l, "MyLeaves.html"); }), "Nothing waiting or coming up.") }),
         ui.card({ title: "My goals – " + q, subtitle: "Rate each approved goal before the window closes", flush: true, link: ["My Goals", "MyGoals.html"],
           body: tabTable(["Goal", "Status", "My rating"], goals.map(function (g) {
-            return [recordLink("MyGoals.html", g.goal), VS.badge(g.status, GOAL_TONES[g.status]), g.selfResult != null ? pctMeter(g.selfResult, [80, 50]) : "—"];
+            return [recordLink("MyGoals.html", g.goal), goalStatusCell(g), g.selfResult != null ? pctMeter(g.selfResult, [80, 50]) : "—"];
           }), "No goals this quarter.") })
       ]) + ui.row([
         ui.card({ title: "Documents HR still needs", subtitle: missingMine.length ? "Please bring them to HR" : "Your file is complete", flush: true, link: ["My Documents", "MyDocuments.html"],
@@ -98,14 +98,14 @@ function managerDashboard() {
   var leaves = DATA.leaves.filter(function (l) { return team.indexOf(l.employee) !== -1; });
   var toDecide = leaves.filter(function (l) { return l.status === "Pending" || l.status === "Cancellation requested"; });
   var goals = DATA.goals.filter(function (g) { return team.indexOf(g.employee) !== -1; });
-  var toApprove = goals.filter(function (g) { return g.status === "Submitted"; }), toRate = goals.filter(function (g) { return g.status === "Self-rated" && DATA.canRate(g.quarter); });
+  var toApprove = goals.filter(function (g) { return g.status === "Submitted"; }), toRate = goals.filter(DATA.managerCanRate);
   var soon = addDays(TODAY, 14), away = leaves.filter(function (l) { return isTakenStatus(l.status) && l.to >= TODAY && l.from <= soon; });
   var teamAlerts = DATA.alerts().filter(function (a) { return team.indexOf(a.employee) !== -1; });
   var meAway = DATA.awayUntil(ME);
   var waiting = toDecide.map(function (l) {
     return [recordLink("TeamLeaves.html", l.ref), VS.esc(l.employee), VS.esc(l.status === "Cancellation requested" ? "Cancel " + l.type.toLowerCase() + " leave, " + leaveDatesText(l) : l.type + " leave, " + leaveDatesText(l)), leaveStatusCell(l.status, l)];
   }).concat(toApprove.concat(toRate).map(function (g) {
-    return [recordLink("TeamGoals.html", g.goal), VS.esc(g.employee), VS.esc(g.status === "Submitted" ? "Goal to approve, " + g.quarter : "Goal to rate (" + g.selfResult + "% self-rating)"), VS.badge(g.status, GOAL_TONES[g.status])];
+    return [recordLink("TeamGoals.html", g.goal), VS.esc(g.employee), VS.esc(g.status === "Submitted" ? "Goal to approve, " + g.quarter : g.selfResult != null ? "Goal to rate (" + g.selfResult + "% self-rating)" : "Goal to rate (not rated by " + g.employee.split(" ")[0] + ")"), goalStatusCell(g)];
   }));
   VS.page({
     group: "Home", title: "Dashboard", desc: "Good morning, " + ME.split(" ")[0] + (meAway ? ". You are on leave until " + VS.fmtDate(meAway) + "; your team's requests wait for your return." : ""),
@@ -113,7 +113,7 @@ function managerDashboard() {
       return ui.row([
         ui.stat({ label: "Leave requests to decide", value: toDecide.length, icon: "plane", danger: toDecide.length > 0, note: "incl. cancellations" }),
         ui.stat({ label: "Goals to approve", value: toApprove.length, icon: "target", danger: toApprove.length > 0, note: "submitted by your team" }),
-        ui.stat({ label: "Goals to rate", value: toRate.length, icon: "star", danger: toRate.length > 0, note: "self-rated, waiting for you" }),
+        ui.stat({ label: "Goals to rate", value: toRate.length, icon: "star", danger: toRate.length > 0, note: "waiting for your final rating" }),
         ui.stat({ label: "Team on leave today", value: away.filter(function (l) { return l.from <= TODAY; }).length, icon: "users", note: "of " + team.length + " people" })
       ]) + ui.row([
         ui.card({ title: "Waiting for you", subtitle: "Open an item and choose Edit to decide", flush: true, link: ["Team Leaves", "TeamLeaves.html"],

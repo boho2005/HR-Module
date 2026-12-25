@@ -97,7 +97,7 @@ Agreed on 25 Dec 2026. The mockups so far cover the HR Manager. This plan adds t
 | Cancelling an approved leave | Employee requests it; manager approves or declines |
 | Sick leave | Needs the manager's approval; no attachment |
 | Goal weights or maximum | None |
-| Goal rating | Employee first, then manager; manager's rating is final |
+| Goal rating | Employee first, then manager; manager's rating is final. If the employee does not rate a goal before the rating window closes, the manager rates it alone (shown as "Employee's rating: Did not rate") |
 | Editing a goal | Only as a draft. A submitted goal can be withdrawn back to draft (until the deadline). Approved goals are locked (replaces the earlier "edit sends it back for approval") |
 | Edit button on goals | Enabled only when there is something to do: Draft (change, Submit), Submitted (Withdraw), Approved in the rating window (Rate). Otherwise disabled, with the reason as a tooltip. Same idea for the manager (Approve/Return, Rate) |
 | Goals added by the manager | Approved straight away |
