@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Candidates · HR · Valleysoft</title>
+  <link rel="icon" href="assets/favicon.ico">
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+<script src="js/icons.js"></script>
+<script src="js/vs.js"></script>
+<script src="site.js"></script>
+<script>
+VS.list(Object.assign({}, CANDIDATES, {
+  title: "Candidates",
+  columns: ["name", "posting", "applied", "ai", "human", "status"],
+  sub: "email",
+  sort: { name: "score", dir: -1 },
+  switchTo: "CandidateBoard.html",
+  tabs: [
+    { label: "In progress", where: function (r) { return ["Dismissed", "Rejected", "Accepted", "Waiting For Hiring"].indexOf(r.status) === -1; } },
+    { label: "Not reviewed", where: function (r) { return !(Number(r.human) > 0); } },
+    { label: "Hired", where: function (r) { return r.status === "Accepted" || r.status === "Waiting For Hiring"; } },
+    { label: "All", where: function () { return true; } }
+  ]
+}));
+fileField("cv");   /* Upload and Clear icons (site.js) */
+</script>
+</body>
+</html>

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Candidate Board · HR · Valleysoft</title>
+  <link rel="icon" href="assets/favicon.ico">
+  <link rel="stylesheet" href="css/variables.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/components.css">
+</head>
+<body>
+<script src="js/icons.js"></script>
+<script src="js/vs.js"></script>
+<script src="site.js"></script>
+<script>
+VS.board(Object.assign({}, CANDIDATES, {
+  title: "Candidate Board",
+  desc: "Drag a candidate to move them through the hiring process.",
+  switchTo: "Candidates.html",
+  board: {
+    field: "status", sub: "posting",
+    columns: DATA.candidateStatuses.map(function (s) {
+      return { value: s, tone: DATA.candidateTones[s], folded: s === "Dismissed" || s === "Rejected" || s === "Waiting List" };
+    }),
+    summary: function (list) {
+      var reviewed = list.filter(function (r) { return Number(r.human) > 0; }).length;
+      return "<span><strong>" + list.length + "</strong> candidates</span><span>Reviewed <strong>" + reviewed + "</strong></span>";
+    }
+  }
+}));
+fileField("cv");   /* Upload and Clear icons (site.js) */
+</script>
+</body>
+</html>
