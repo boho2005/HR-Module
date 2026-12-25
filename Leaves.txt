@@ -1,4 +1,0 @@
-- The Employee will send a leave request to his manager 
-- The result is one of 3: Approved By ?Manager, Declined By Manage, Out of Balance (If the Leaves Balance is less than the requested leaves days)
-- In the HR Module, the user just sees the leave requests and their statuses
-- He also sees the Leaves Regular and Casual leaves Balances that are affected only by approved leaves

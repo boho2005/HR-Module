@@ -1,3 +1,0 @@
-- The Employees Data will be read automatically from the SharePoint. 
-- Only fields not found in SharePoint can be edited. 
-- Adding or Deleting an Employee is not allowed. Just editing

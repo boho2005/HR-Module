@@ -1,1 +1,0 @@
-- The document type is selected from the list of document  types defined in Settings --> Document Types
